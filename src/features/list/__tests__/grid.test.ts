@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Item } from '../../../data/types'
 import { DEFAULT_AISLE_ORDER } from '../../../domain/categories'
 import { aisleBlocks, doneCount, itemCount, openCount } from '../blocks'
-import { amountText, aisleLabel, columnsFor, displayName } from '../format'
+import { amountText, aisleLabel, columnsFor, displayName, forText } from '../format'
 import { gridRows } from '../grid'
 
 let n = 0
@@ -85,6 +85,12 @@ describe('format', () => {
     expect(amountText(1.5, 'kg')).toBe('1.5 kg')
     expect(amountText(null, null)).toBe('')
     expect(amountText(1, 'jar')).toBe('1 jar')
+  })
+  it('what a line is for', () => {
+    expect(forText('Week of 30 Nov')).toBe('for Week of 30 Nov')
+    expect(forText('  Carbonara ')).toBe('for Carbonara')
+    expect(forText(null)).toBe('')
+    expect(forText('')).toBe('')
   })
   it('names and aisle labels', () => {
     expect(displayName('sourdough loaf')).toBe('Sourdough loaf')
