@@ -19,6 +19,10 @@ export const LOCAL = {
   hintWalk: 'hint.walk',
   /** the walk session of a list (WalkState) */
   walk: (listId: string) => `walk.${listId}`,
+  /** the senders (package:certificate) the person accepted once, for flock-link */
+  flockAccepted: 'pref.flockAccepted',
+  /** events held until the person answers the accept question */
+  flockPending: 'pref.flockPending',
   /** unsent text of the writing view for a list */
   draft: (listId: string) => `draft.${listId}`,
 } as const

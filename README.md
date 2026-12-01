@@ -15,7 +15,7 @@ In development. Android first. Package `eu.gooseapps.flock.pantri`. Official bui
 - **Stores, staples, lists.** Aisle order per store, saved sets of staples, several lists, an optional due time.
 - **Shared lists.** Share a list with a code; every phone keeps its own copy and they merge when they are online.
 - **Offline.** Everything except sharing works without a connection. Items are sorted into aisles by a keyword table on the phone.
-- **Other apps.** Text shared from another Android app lands in the writing view. The data layer also takes recipe lists from Recpy ([handoff](docs/handoff.md)); that is not wired to a screen yet.
+- **Other apps.** Text shared from another Android app lands in the writing view. Recpy (and later other Flock apps) can add items to your list with `pantri.add_items` over flock-link ([handoff](docs/handoff.md)); Pantri asks once before trusting a build it cannot verify.
 
 ## Build from source
 
@@ -41,7 +41,7 @@ the aisle categoriser, merge rules), `src/data` the SQLite data layer, `src/serv
 plugins, `vendor/` the Goose Flock packages Pantri depends on and `assets/icons` the launcher icon sets.
 
 More in `docs/`: [data layer](docs/README-data.md), [data model](docs/data-model.md), [merge rules for shared lists](docs/merge-semantics.md),
-[Recpy handoff](docs/handoff.md) and the [HTTP contract](docs/api.md).
+[Handoff from other apps](docs/handoff.md) and the [HTTP contract](docs/api.md).
 
 ## Privacy
 

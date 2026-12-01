@@ -73,6 +73,17 @@ export function maxQty(a: Qty, b: Qty): Qty | null {
 /** How a draft folds into an open line with the same name: add the amounts (default) or keep the larger. */
 export type CombineMode = 'add' | 'max'
 
+/** Options of `add` and `addMany`. */
+export interface AddOptions {
+  merge?: boolean
+  combine?: CombineMode
+  /**
+   * A re-send key. When set, a draft folds only into an open line whose source_ref equals it, keeping the larger amount.
+   * Lines from any other source (typed by hand, another recipe) are never touched; a new line is added beside them.
+   */
+  mergeSource?: string
+}
+
 export function createItemRepo(db: Db, opts?: RepoOptions) {
   const ctx: Ctx = makeCtx(db, opts)
   const overrides = createOverrideRepo(db, opts)
@@ -110,9 +121,10 @@ export function createItemRepo(db: Db, opts?: RepoOptions) {
   /**
    * Add one item. With `merge` (default) an open line with the same name and a
    * combinable unit gets the quantity added instead of a duplicate row. `combine: 'max'` makes the line the larger of the
-   * two amounts instead ("milk 2 l" onto 1 L gives 2 L, not 3 L).
+   * two amounts instead ("milk 2 l" onto 1 L gives 2 L, not 3 L). `mergeSource` limits the candidates to one source and
+   * always keeps the larger amount.
    */
-  async function add(listId: string, draft: ItemDraft, o: { merge?: boolean; combine?: CombineMode } = {}): Promise<AddResult> {
+  async function add(listId: string, draft: ItemDraft, o: AddOptions = {}): Promise<AddResult> {
     const name = draft.name.trim().replace(/\s+/g, ' ')
     if (!name) throw new Error('item name is empty')
     const key = canonicalKey(name)
@@ -122,12 +134,12 @@ export function createItemRepo(db: Db, opts?: RepoOptions) {
     return db.transaction(async () => {
       if (o.merge !== false && key) {
         const cands = await db.all(
-          'SELECT * FROM item WHERE list_id=? AND normalized_name=? AND deleted=0 AND checked=0 AND unavailable=0 ORDER BY created_at, id',
-          [listId, key],
+          `SELECT * FROM item WHERE list_id=? AND normalized_name=? AND deleted=0 AND checked=0 AND unavailable=0${o.mergeSource != null ? ' AND source_ref=?' : ''} ORDER BY created_at, id`,
+          o.mergeSource != null ? [listId, key, o.mergeSource] : [listId, key],
         )
         for (const c of cands) {
           const cur: Qty = { qty: num(c.qty), unit: text(c.unit) }
-          const sum = o.combine === 'max' ? maxQty(cur, { qty, unit }) : addQty(cur, { qty, unit })
+          const sum = o.combine === 'max' || o.mergeSource != null ? maxQty(cur, { qty, unit }) : addQty(cur, { qty, unit })
           if (!sum) continue
           const f: Record<string, string | number | null> = { qty: sum.qty, unit: sum.unit }
           if (noteIn && !String(c.note ?? '').includes(noteIn)) f.note = c.note ? `${c.note}; ${noteIn}` : noteIn
@@ -163,7 +175,7 @@ export function createItemRepo(db: Db, opts?: RepoOptions) {
     })
   }
 
-  async function addMany(listId: string, drafts: readonly ItemDraft[], o: { merge?: boolean; combine?: CombineMode } = {}): Promise<AddResult[]> {
+  async function addMany(listId: string, drafts: readonly ItemDraft[], o: AddOptions = {}): Promise<AddResult[]> {
     return db.transaction(async () => {
       const out: AddResult[] = []
       for (const d of drafts) out.push(await add(listId, d, o))

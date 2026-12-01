@@ -3,15 +3,29 @@
 
 import { describe, expect, it } from 'vitest'
 import { setup } from '../../data/__tests__/helpers'
-import { applyTemplate, bulkAdd, exportList, finishTrip, listView, needsToList, receiveHandoff, saveListAsTemplate } from '../kitchen'
-import { encodeHandoffFragment } from '../../domain/handoff'
+import { applyTemplate, bulkAdd, exportList, finishTrip, listView, needsToList, applyAddItems, saveListAsTemplate } from '../kitchen'
+import { buildActionApply, type ActionApplyEvent, type PantriAddItemsInput } from '@goose/flock-events'
+import { DEFAULT_AISLE_ORDER } from '../../domain/categories'
 
-const recipeEvent = (o: Record<string, unknown> = {}) => ({
-  v: 1, id: 'evt-1', type: 'recpy.shopping_list', source: 'recpy', issuedAt: 1, listId: null,
-  recipe: { id: 'r1', title: 'Carbonara', servings: 4 },
-  items: [{ name: 'spaghetti', qty: 400, unit: 'g' }, { name: 'eggs', qty: 4 }, { name: 'pecorino', qty: 100, unit: 'g' }, { name: 'black pepper' }],
-  ...o,
-})
+const apply = (o: Partial<PantriAddItemsInput> = {}, id = 'evt-1'): ActionApplyEvent<PantriAddItemsInput> =>
+  buildActionApply<PantriAddItemsInput>({
+    action: 'pantri.add_items',
+    source: 'recpy',
+    issuedAt: 1,
+    id,
+    input: {
+      listId: null,
+      recipe: { id: 'r1', title: 'Carbonara', servings: 4 },
+      items: [
+        { name: 'spaghetti', qty: 400, unit: 'g' },
+        { name: 'eggs', qty: 4, unit: null },
+        { name: 'pecorino', qty: 100, unit: 'g' },
+        { name: 'black pepper', qty: null, unit: null },
+      ],
+      subtractStock: false,
+      ...o,
+    },
+  })
 
 describe('bulkAdd', () => {
   it('adds the brief example with categories, merges repeats and honours markers', async () => {
@@ -91,27 +105,49 @@ describe('stock and the list', () => {
   })
 })
 
-describe('receiveHandoff (Recpy)', () => {
-  it('creates a list named after the recipe and adds everything when stock is empty', async () => {
+describe('applyAddItems (pantri.add_items)', () => {
+  it('adds to the current list by default, with source fields and categoriser aisles', async () => {
     const { repos } = await setup()
-    const out = await receiveHandoff(repos, recipeEvent())
+    const cur = await repos.lists.create({ name: 'Current' })
+    const out = await applyAddItems(repos, apply(), { currentListId: cur.id })
     expect(out.ok).toBe(true)
+    expect(out.listId).toBe(cur.id)
     expect(out.added.map((a) => a.name)).toEqual(['spaghetti', 'eggs', 'pecorino', 'black pepper'])
-    const list = (await repos.lists.get(out.listId!))!
-    expect(list.name).toBe('Carbonara')
-    const items = await repos.items.forList(list.id)
+    const items = await repos.items.forList(cur.id)
     expect(items.find((i) => i.name === 'eggs')).toMatchObject({ aisle: 'dairy_eggs', sourceApp: 'recpy', sourceRef: 'r1', sourceTitle: 'Carbonara' })
     expect(items.find((i) => i.name === 'black pepper')?.aisle).toBe('spices_sauces')
+    expect(await repos.lists.all()).toHaveLength(1)
   })
-  it('subtracts pantry stock: covered items are left off, shortfalls reduced, use-soon reported', async () => {
+  it('honours listId when that list exists', async () => {
+    const { repos } = await setup()
+    const cur = await repos.lists.create({ name: 'Current' })
+    const other = await repos.lists.create({ name: 'Other' })
+    const out = await applyAddItems(repos, apply({ listId: other.id }), { currentListId: cur.id })
+    expect(out.listId).toBe(other.id)
+    expect(await repos.items.forList(cur.id)).toHaveLength(0)
+    expect(await repos.items.forList(other.id)).toHaveLength(4)
+  })
+  it('falls back to the current list when listId is gone', async () => {
+    const { repos } = await setup()
+    const cur = await repos.lists.create({ name: 'Current' })
+    const out = await applyAddItems(repos, apply({ listId: 'gone' }), { currentListId: cur.id })
+    expect(out.listId).toBe(cur.id)
+    expect(await repos.lists.all()).toHaveLength(1)
+  })
+  it('takes title over recipe title for the line, and the given aisle over the categoriser', async () => {
+    const { repos } = await setup()
+    const cur = await repos.lists.create({ name: 'Current' })
+    await applyAddItems(repos, apply({ title: 'Week of 16 Nov', items: [{ name: 'eggs', qty: 4, unit: null, aisle: 'household' }] }), { currentListId: cur.id })
+    expect((await repos.items.forList(cur.id))[0]).toMatchObject({ sourceTitle: 'Week of 16 Nov', aisle: 'household' })
+  })
+  it('subtracts pantry stock: covered items left off, shortfalls reduced, use-soon reported', async () => {
     const { repos } = await setup()
     await repos.stock.upsertByName({ name: 'black pepper', status: 'have' })
     await repos.stock.upsertByName({ name: 'Eggs', status: 'soon', qty: 6 })
     await repos.stock.upsertByName({ name: 'spaghetti', status: 'have', qty: 0.25, unit: 'kg' })
     await repos.stock.upsertByName({ name: 'pecorino', status: 'have', qty: 2, unit: 'pack' })
     const l = await repos.lists.create({ name: 'Mine' })
-    const out = await receiveHandoff(repos, recipeEvent(), { defaultListId: l.id })
-    expect(out.listId).toBe(l.id)
+    const out = await applyAddItems(repos, apply({ subtractStock: true }), { currentListId: l.id })
     expect(out.covered.sort()).toEqual(['black pepper', 'eggs'])
     expect(out.usesSoon).toEqual(['Eggs'])
     expect(out.uncertain).toEqual(['pecorino'])
@@ -120,50 +156,74 @@ describe('receiveHandoff (Recpy)', () => {
     expect(items.find((i) => i.name === 'spaghetti')).toMatchObject({ qty: 150, unit: 'g' })
     expect(items.find((i) => i.name === 'pecorino')?.note).toContain('check stock')
   })
-  it('subtractStock:false adds everything', async () => {
+  it('subtractStock false adds everything', async () => {
     const { repos } = await setup()
     await repos.stock.upsertByName({ name: 'eggs', status: 'have' })
-    const out = await receiveHandoff(repos, recipeEvent({ subtractStock: false }))
+    const l = await repos.lists.create({ name: 'Mine' })
+    const out = await applyAddItems(repos, apply({ subtractStock: false }), { currentListId: l.id })
     expect(out.added).toHaveLength(4)
     expect(out.covered).toEqual([])
   })
-  it('is idempotent per event id', async () => {
+  it('is a no-op for a repeated event id', async () => {
     const { repos } = await setup()
-    const first = await receiveHandoff(repos, recipeEvent())
-    const second = await receiveHandoff(repos, recipeEvent())
+    const l = await repos.lists.create({ name: 'Mine' })
+    const first = await applyAddItems(repos, apply(), { currentListId: l.id })
+    const second = await applyAddItems(repos, apply(), { currentListId: l.id })
     expect(second.duplicate).toBe(true)
     expect(second.listId).toBe(first.listId)
     expect(second.added).toEqual(first.added)
-    expect(await repos.items.forList(first.listId!)).toHaveLength(4)
-    expect(await repos.lists.all()).toHaveLength(1)
-    // A new id for the same recipe is a new delivery and adds amounts.
-    const third = await receiveHandoff(repos, recipeEvent({ id: 'evt-2', listId: first.listId }))
-    expect(third.duplicate).toBeUndefined()
-    expect((await repos.items.forList(first.listId!)).find((i) => i.name === 'spaghetti')?.qty).toBe(800)
+    expect(await repos.items.forList(l.id)).toHaveLength(4)
+    // A new id without a sourceRef is a new delivery and adds amounts.
+    await applyAddItems(repos, apply({}, 'evt-2'), { currentListId: l.id })
+    expect((await repos.items.forList(l.id)).find((i) => i.name === 'spaghetti')?.qty).toBe(800)
   })
-  it('falls back from a missing target list and rejects bad events without side effects', async () => {
+  it('a re-send with the same sourceRef updates only that source to the larger amount', async () => {
     const { repos } = await setup()
-    const out = await receiveHandoff(repos, recipeEvent({ listId: 'gone' }))
-    expect(out.ok).toBe(true)
-    expect(await repos.lists.all()).toHaveLength(1)
-    const bad = await receiveHandoff(repos, { v: 1, id: 'x', type: 'nope' })
-    expect(bad.ok).toBe(false)
-    expect(bad.error).toBeTruthy()
-    expect(await repos.lists.all()).toHaveLength(1)
-    expect(await repos.db.get('SELECT * FROM handoff_log WHERE id=?', ['x'])).toBeNull()
+    const l = await repos.lists.create({ name: 'Mine' })
+    await repos.items.add(l.id, { name: 'milk', qty: 1, unit: 'l', sourceApp: 'manual' })
+    const week = (qty: number, id: string) =>
+      apply({ sourceRef: 'recpy:plan:p1', title: 'Week of 16 Nov', items: [{ name: 'milk', qty, unit: 'l' }, { name: 'flour', qty: 500, unit: 'g' }] }, id)
+    const first = await applyAddItems(repos, week(2, 'w1'), { currentListId: l.id })
+    expect(first.added).toHaveLength(2)
+    let items = await repos.items.forList(l.id)
+    // the typed milk is untouched and the week's milk is a second line
+    expect(items.filter((i) => i.name === 'milk').map((i) => [i.qty, i.sourceRef])).toEqual([[1, null], [2, 'recpy:plan:p1']])
+    const second = await applyAddItems(repos, week(3, 'w2'), { currentListId: l.id })
+    expect(second.added.map((a) => a.name)).toEqual(['milk'])
+    expect(second.unchanged).toBe(1)
+    items = await repos.items.forList(l.id)
+    expect(items.filter((i) => i.name === 'milk').map((i) => i.qty)).toEqual([1, 3])
+    expect(items.find((i) => i.name === 'flour')?.qty).toBe(500)
+    // a smaller amount never lowers a line
+    await applyAddItems(repos, week(1, 'w3'), { currentListId: l.id })
+    expect((await repos.items.forList(l.id)).filter((i) => i.name === 'milk').map((i) => i.qty)).toEqual([1, 3])
   })
-  it('works with a legacy v1 deep-link payload', async () => {
+  it('unknown units become text, not counts', async () => {
     const { repos } = await setup()
-    const frag = encodeHandoffFragment({
-      v: 1, id: 'g1', type: 'recpy.add_to_pantri', source: 'goosie', conversationId: 'c', issuedAt: 1,
-      payload: { recipeId: 'r', recipeTitle: 'Soup', servings: 2, originalServings: 2, items: [{ name: 'leeks', qty: 2 }] },
-    })
-    const { decodeHandoffFragment } = await import('../../domain/handoff')
-    const d = decodeHandoffFragment(frag)
-    expect(d.ok).toBe(true)
-    if (!d.ok) return
-    const out = await receiveHandoff(repos, d.event)
-    expect(out.added).toEqual([{ name: 'leeks', qty: 2, unit: null }])
+    const l = await repos.lists.create({ name: 'Mine' })
+    await applyAddItems(repos, apply({ items: [{ name: 'thyme', qty: 3, unit: 'sprinkles' }, { name: 'thyme', qty: 2, unit: null }] }, 'evt-u'), { currentListId: l.id })
+    const items = await repos.items.forList(l.id)
+    expect(items.some((i) => i.qty === 5)).toBe(false)
+  })
+  it('the "check stock" note lands on the uncertain line, not on a same-named one', async () => {
+    const { repos } = await setup()
+    await repos.stock.upsertByName({ name: 'flour', status: 'have', qty: 2, unit: 'can' })
+    const l = await repos.lists.create({ name: 'Mine' })
+    await applyAddItems(repos, apply({ subtractStock: true, items: [{ name: 'flour', qty: 500, unit: 'g' }, { name: 'flour', qty: 1, unit: 'can' }] }, 'evt-dup'), { currentListId: l.id })
+    const items = await repos.items.forList(l.id)
+    expect(items.find((i) => i.unit === 'g')!.note).toContain('check stock')
+    expect(items.find((i) => i.unit === 'can')?.note ?? '').not.toContain('check stock')
+  })
+  it('comes out in aisle order through listView', async () => {
+    const { repos } = await setup()
+    const l = await repos.lists.create({ name: 'Mine' })
+    await applyAddItems(repos, apply({ items: [
+      { name: 'milk', qty: 1, unit: 'l' }, { name: 'apples', qty: 6, unit: null }, { name: 'bread', qty: 1, unit: null }, { name: 'pasta', qty: 1, unit: 'kg' },
+    ] }), { currentListId: l.id })
+    const v = (await listView(repos, l.id))!
+    const seen = v.open.map((g) => g.aisle)
+    expect(seen).toEqual([...DEFAULT_AISLE_ORDER].filter((a) => seen.includes(a)))
+    expect(seen[0]).toBe('produce')
   })
 })
 
@@ -197,29 +257,5 @@ describe('listView and export', () => {
     const txt = (await exportList(repos, l.id, 'text'))!
     expect(txt).toBe('Weekend\n\nChilled wall:\n- [ ] 2 l milk\n\nProduce:\n- [ ] apples\n')
     expect(await exportList(repos, 'nope', 'csv')).toBeNull()
-  })
-})
-
-describe('receiveHandoff: plan lines are carried through', () => {
-  it('the "check stock" note lands on the uncertain line, not on a same-named one', async () => {
-    const { repos } = await setup()
-    await repos.stock.upsertByName({ name: 'flour', status: 'have', qty: 2, unit: 'can' })
-    const evt = recipeEvent({
-      id: 'evt-dup',
-      items: [{ name: 'flour', qty: 500, unit: 'g' }, { name: 'flour', qty: 1, unit: 'can' }],
-      subtractStock: true,
-    })
-    const out = await receiveHandoff(repos, evt)
-    const items = await repos.items.forList(out.listId!)
-    const g = items.find((i) => i.unit === 'g')!
-    expect(g.note).toContain('check stock') // 500 g vs 2 cans: cannot compare
-    const stockedCan = items.find((i) => i.unit === 'can')
-    expect(stockedCan?.note ?? '').not.toContain('check stock')
-  })
-  it('unknown recipe units become text, not counts', async () => {
-    const { repos } = await setup()
-    const out = await receiveHandoff(repos, recipeEvent({ id: 'evt-u', items: [{ name: 'thyme', qty: 3, unit: 'sprinkles' }, { name: 'thyme', qty: 2 }] }))
-    const items = await repos.items.forList(out.listId!)
-    expect(items.some((i) => i.qty === 5)).toBe(false)
   })
 })
