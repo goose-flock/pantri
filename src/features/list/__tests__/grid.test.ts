@@ -91,6 +91,9 @@ describe('format', () => {
     expect(forText('  Carbonara ')).toBe('for Carbonara')
     expect(forText(null)).toBe('')
     expect(forText('')).toBe('')
+    // Shown as written (not uppercased) and whole: the label is never shortened.
+    expect(forText('Week of 30 Nov')).not.toBe(forText('Week of 30 Nov').toUpperCase())
+    expect(forText('Week of 30 Nov')).toMatch(/30 Nov$/)
   })
   it('names and aisle labels', () => {
     expect(displayName('sourdough loaf')).toBe('Sourdough loaf')

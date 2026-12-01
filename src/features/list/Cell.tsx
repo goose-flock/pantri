@@ -16,6 +16,9 @@ export interface RowHandlers {
   onRemove: (item: Item) => void
 }
 
+/** The "for <title>" line may wrap to two lines; the title's date must never be cut off. */
+export const FOR_LINES = 2
+
 const UNIT_WORDS: Record<string, string> = { g: 'grams', kg: 'kilograms', l: 'litres', ml: 'millilitres', oz: 'ounces', lb: 'pounds' }
 
 /** "Spinach, 400 grams, Produce, not ticked": one element for TalkBack. */
@@ -93,7 +96,7 @@ export function SlipCell({ row, aisle, shared, me, last, handlers }: { row: Bloc
             ) : null}
             {by ? <Label tone="ink3">{`  · ${by}`}</Label> : null}
           </Text>
-          {state === 'missing' ? <Label tone="ink3">Not here</Label> : forLine ? <Label tone="ink3" numberOfLines={1}>{forLine}</Label> : null}
+          {state === 'missing' ? <Label tone="ink3">Not here</Label> : forLine ? <Body size="secondary" tone="ink3" numberOfLines={FOR_LINES}>{forLine}</Body> : null}
         </View>
       </Pressable>
     </SwipeRow>
