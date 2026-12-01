@@ -41,14 +41,14 @@ describe('app icon sets', () => {
     expect(names).toContain('./plugins/withLauncherShortcut')
   })
 
-  it('the old launcher setup is gone, the name is Pantri, the splash is black with the clay foreground at 200 dp', () => {
+  it('the old launcher setup is gone, the name is Pantri, the splash is black with the cutout foreground at 200 dp', () => {
     expect(app.icon).toBeUndefined()
     expect(app.android.icon).toBeUndefined()
     expect(app.android.adaptiveIcon).toBeUndefined()
     expect(app.name).toBe('Pantri')
     expect(app.android.package).toBe('eu.gooseapps.flock.pantri')
     const splash = (app.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen') as [string, Record<string, unknown>]
-    expect(splash[1]).toMatchObject({ backgroundColor: '#000000', image: './assets/icons/clay/foreground.png', imageWidth: 200 })
+    expect(splash[1]).toMatchObject({ backgroundColor: '#000000', image: './assets/icons/cutout/foreground.png', imageWidth: 200 })
   })
 
   it('iconLabel names a set and reads an unknown id as the default; the note names the app', () => {
