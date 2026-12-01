@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional permission: see ADDITIONAL-PERMISSION.md
+
+/** Keys of the local key/value state (repos.local). */
+export const LOCAL = {
+  /** id of the list the phone shows; resolved by resolveCurrentList */
+  currentList: 'ui.currentList',
+  /** this phone's id for shared lists, created once */
+  deviceId: 'device.id',
+  /** the name shown to other phones on items this phone adds or ticks, at most 20 characters; absent = none */
+  deviceName: 'device.name',
+  /** haptic tick on tick (default true) */
+  haptics: 'pref.haptics',
+  /** keep the screen on while shopping (default true) */
+  keepAwake: 'pref.keepAwake',
+  /** first-run hint under the Slip grid, shown once */
+  hintSlip: 'hint.slip',
+  /** hint under the current aisle in walk mode, shown once */
+  hintWalk: 'hint.walk',
+  /** the walk session of a list (WalkState) */
+  walk: (listId: string) => `walk.${listId}`,
+  /** unsent text of the writing view for a list */
+  draft: (listId: string) => `draft.${listId}`,
+} as const
