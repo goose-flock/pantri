@@ -10,6 +10,12 @@ export function displayName(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
+/** What a line is for: "for Week of 30 Nov" when it came with a title (a recipe, a plan, a staples set), else "". */
+export function forText(sourceTitle: string | null | undefined): string {
+  const t = sourceTitle?.trim()
+  return t ? `for ${t}` : ''
+}
+
 /** "400 g", "×6", "2 L", "" when there is no amount. A count has no unit and gets the cross. */
 export function amountText(qty: number | null, unit: string | null): string {
   if (qty == null) return unit ?? ''
