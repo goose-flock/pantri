@@ -7,7 +7,7 @@ import type { InboxEntry } from '@goose/flock-link'
 import { drainInbox } from '@goose/flock-link/inbox'
 import { setup } from '../../data/__tests__/helpers'
 import type { Repos } from '../../data/repo'
-import { createPantriInbox } from '../inbox'
+import { createPantriInbox, recordDroppedEntry } from '../inbox'
 
 const RECPY = 'eu.gooseapps.flock.recpy'
 const CERT = 'a'.repeat(64)
@@ -131,5 +131,21 @@ describe('Pantri flock inbox', () => {
     const r = await inbox.receive(entry(addItems(), { sender: 'com.evil.app' }))
     expect(r).toMatchObject({ kind: 'refused', reason: 'unknown-sender' })
     expect(await inbox.held()).toHaveLength(0)
+  })
+  it('ignores an event whose source is not the app that sent it', async () => {
+    const { repos } = await setup()
+    const inbox = createPantriInbox(repos)
+    await inbox.receive(entry(addItems()))
+    await inbox.accept()
+    const forged = addItems({}, 'forged-1')
+    const r = await inbox.receive(entry({ ...forged, source: 'nibbl', askedBy: { kind: 'app', app: 'nibbl' } }))
+    expect(r).toMatchObject({ kind: 'handled', result: { kind: 'ignored' } })
+    expect(await repos.lists.all()).toHaveLength(0)
+  })
+  it('records a dropped entry in the log', async () => {
+    const { repos } = await setup()
+    await recordDroppedEntry(repos, entry(addItems(), { id: 'poison', peeks: 6 }))
+    const row = await repos.db.get<{ type: string }>('SELECT type FROM handoff_log WHERE id=?', ['dropped:poison'])
+    expect(row?.type).toBe('flock.action.apply')
   })
 })

@@ -7,7 +7,7 @@ import { flockLink } from '@goose/flock-link'
 import { drainInbox, shownSender, type InboxOutcome, type ShownSender } from '@goose/flock-link/inbox'
 import { Body, Label, Pill, Sheet } from '@goose/ui-native'
 import { useRepos } from '../../app/_db'
-import { createPantriInbox, type ApplyResult } from '../../flock/inbox'
+import { createPantriInbox, recordDroppedEntry, type ApplyResult } from '../../flock/inbox'
 import { notifyListsChanged } from '../list/changed'
 import { setNotice } from '../list/notice'
 
@@ -61,7 +61,7 @@ export function FlockInbox() {
           if (r.kind === 'needs-accept' && live) setShown(shownSender(r.held))
           afterApply([r])
           return 'done'
-        })
+        }, { onDrop: (e) => recordDroppedEntry(repos, e) })
       })
     take()
     const sub = native.addListener('onFlockEvent', take)

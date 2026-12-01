@@ -229,6 +229,17 @@ export async function logIgnoredHandoff(repos: Repos, id: string, type: string, 
   ])
 }
 
+/** Note an inbox entry that was dropped after too many tries (flock-link rule 4). Never throws on a repeat. */
+export async function logDroppedEntry(repos: Repos, entryId: string, type: string, reason: string): Promise<void> {
+  await repos.db.run('INSERT OR IGNORE INTO handoff_log (id, type, list_id, applied_at, result) VALUES (?,?,?,?,?)', [
+    `dropped:${entryId}`.slice(0, 120),
+    type.slice(0, 80),
+    null,
+    repos.now(),
+    toJson({ ok: false, error: reason }),
+  ])
+}
+
 // ── Views and export ────────────────────────────────────────────────────────
 
 const toExport = (i: Item): ExportItem => ({

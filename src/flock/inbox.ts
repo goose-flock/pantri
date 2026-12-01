@@ -9,12 +9,13 @@
  * Final outcomes (applied, duplicate, invalid, another event type, a newer contract) return normally and the entry is
  * acked. A thrown error (a database failure) propagates, so the entry stays for the next drain.
  */
-import { ACTION_PANTRI_ADD_ITEMS, validateActionApply } from '@goose/flock-events'
+import { ACTION_PANTRI_ADD_ITEMS, appOfPackage, validateActionApply } from '@goose/flock-events'
+import type { InboxEntry } from '@goose/flock-link'
 import { createFlockInbox, type FlockInbox } from '@goose/flock-link/inbox'
 import { resolveCurrentList } from '../data/current'
 import { LOCAL } from '../data/keys'
 import type { Repos } from '../data/repo'
-import { applyAddItems, logIgnoredHandoff, type HandoffOutcome } from '../service/kitchen'
+import { applyAddItems, logDroppedEntry, logIgnoredHandoff, type HandoffOutcome } from '../service/kitchen'
 import { KNOWN_CERTS } from './trust'
 
 export type ApplyResult =
@@ -23,8 +24,8 @@ export type ApplyResult =
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** One event that passed the sender check: apply it, or note why not. */
-export async function handleEvent(repos: Repos, ev: unknown): Promise<ApplyResult> {
+/** One event that passed the sender check: apply it, or note why not. `senderPackage` is the package the system reported. */
+export async function handleEvent(repos: Repos, ev: unknown, senderPackage?: string): Promise<ApplyResult> {
   const id = isObj(ev) && typeof ev.id === 'string' && ev.id.length > 0 && ev.id.length <= 100 ? ev.id : null
   const type = isObj(ev) && typeof ev.type === 'string' ? ev.type : 'unknown'
   const ignore = async (reason: string): Promise<ApplyResult> => {
@@ -33,6 +34,8 @@ export async function handleEvent(repos: Repos, ev: unknown): Promise<ApplyResul
   }
   // Another event type (an old recpy.shopping_list, anything else): not Pantri's to apply.
   if (!isObj(ev) || ev.type !== 'flock.action.apply') return ignore('other')
+  // The envelope names its sender; it has to be the app the system says sent it.
+  if (senderPackage !== undefined && ev.source !== appOfPackage(senderPackage)) return ignore('source does not match sender')
   const check = validateActionApply(ev, ACTION_PANTRI_ADD_ITEMS)
   if (!check.ok) return ignore(`${check.reason}: ${check.errors[0] ?? ''}`.trim())
   const current = await resolveCurrentList(repos)
@@ -46,6 +49,18 @@ export function createPantriInbox(repos: Repos): FlockInbox<ApplyResult> {
     kv: repos.local,
     known: KNOWN_CERTS,
     keys: { accepted: LOCAL.flockAccepted, pending: LOCAL.flockPending },
-    handle: (ev) => handleEvent(repos, ev),
+    handle: (ev, from) => handleEvent(repos, ev, from.packageName),
   })
+}
+
+/** Passed to drainInbox as `onDrop`: an entry handed out too often is acked unhandled, and the app's log says so. */
+export async function recordDroppedEntry(repos: Repos, entry: InboxEntry): Promise<void> {
+  let type = 'unknown'
+  try {
+    const ev: unknown = JSON.parse(entry.event)
+    if (isObj(ev) && typeof ev.type === 'string') type = ev.type
+  } catch {
+    // unreadable text: logged as unknown
+  }
+  await logDroppedEntry(repos, entry.id, type, `dropped after ${entry.peeks} tries (${entry.sender})`)
 }
