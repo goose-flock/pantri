@@ -137,10 +137,15 @@ describe('Pantri flock inbox', () => {
     const inbox = createPantriInbox(repos)
     await inbox.receive(entry(addItems()))
     await inbox.accept()
-    const forged = addItems({}, 'forged-1')
-    const r = await inbox.receive(entry({ ...forged, source: 'nibbl', askedBy: { kind: 'app', app: 'nibbl' } }))
-    expect(r).toMatchObject({ kind: 'handled', result: { kind: 'ignored' } })
-    expect(await repos.lists.all()).toHaveLength(0)
+    const forged = addItems({ items: [{ name: 'forged-tea', qty: 1, unit: null }] }, 'forged-1')
+    const src = fakeSource([entry({ ...forged, source: 'nibbl', askedBy: { kind: 'app', app: 'nibbl' } })])
+    const r = await drain(src, inbox)
+    expect(r.retry).toBe(0)
+    expect(src.stored).toHaveLength(0) // acked
+    const list = (await repos.lists.all())[0] // the list the priming event made
+    expect((await repos.items.forList(list.id)).some((i) => i.name === 'forged-tea')).toBe(false)
+    const row = await repos.db.get<{ result: string }>('SELECT result FROM handoff_log WHERE id=?', ['ignored:forged-1'])
+    expect(row?.result).toContain('source does not match sender')
   })
   it('records a dropped entry in the log', async () => {
     const { repos } = await setup()
