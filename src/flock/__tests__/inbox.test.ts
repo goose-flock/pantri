@@ -114,7 +114,7 @@ describe('Pantri flock inbox', () => {
     const { repos } = await setup()
     await createPantriInbox(repos).receive(entry(addItems()))
     await createPantriInbox(repos).accept()
-    const broken = { ...repos, lists: { ...repos.lists, all: async () => { throw new Error('db down') } } } as unknown as Repos
+    const broken = { ...repos, lists: { ...repos.lists, get: async () => { throw new Error('db down') }, all: async () => { throw new Error('db down') } } } as unknown as Repos
     const ev = addItems({ items: [{ name: 'bread', qty: 1, unit: null }] })
     const src = fakeSource([entry(ev)])
     const r1 = await drain(src, createPantriInbox(broken))
