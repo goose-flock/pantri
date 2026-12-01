@@ -131,3 +131,33 @@ describe('move to another list is add + remove', () => {
     expect(copy).toMatchObject({ listId: b.id, name: 'tahini', qty: 1, unit: 'jar', note: 'sesame' })
   })
 })
+
+describe('items.add mergeSource', () => {
+  it('merges only into open lines with that source_ref, keeping the larger amount', async () => {
+    const { repos } = await setup()
+    const l = await repos.lists.create({ name: 'L' })
+    await repos.items.add(l.id, { name: 'milk', qty: 1, unit: 'l' })
+    const a = await repos.items.add(l.id, { name: 'milk', qty: 2, unit: 'l', sourceRef: 'src:1' }, { mergeSource: 'src:1' })
+    expect(a.merged).toBe(false) // the typed line has another source: a new line beside it
+    const b = await repos.items.add(l.id, { name: 'milk', qty: 3, unit: 'l', sourceRef: 'src:1' }, { mergeSource: 'src:1' })
+    expect(b).toMatchObject({ merged: true, item: { id: a.item.id, qty: 3 } })
+    const c = await repos.items.add(l.id, { name: 'milk', qty: 1, unit: 'l', sourceRef: 'src:1' }, { mergeSource: 'src:1' })
+    expect(c.item.qty).toBe(3) // never lowered
+    expect((await repos.items.forList(l.id)).map((i) => i.qty)).toEqual([1, 3])
+  })
+  it('does not merge into a ticked line or into another source', async () => {
+    const { repos } = await setup()
+    const l = await repos.lists.create({ name: 'L' })
+    const a = await repos.items.add(l.id, { name: 'rice', qty: 1, unit: 'kg', sourceRef: 'src:1' })
+    await repos.items.setChecked(a.item.id, true)
+    expect((await repos.items.add(l.id, { name: 'rice', qty: 2, unit: 'kg', sourceRef: 'src:1' }, { mergeSource: 'src:1' })).merged).toBe(false)
+    expect((await repos.items.add(l.id, { name: 'rice', qty: 2, unit: 'kg', sourceRef: 'src:2' }, { mergeSource: 'src:2' })).merged).toBe(false)
+  })
+  it('addMany passes it through', async () => {
+    const { repos } = await setup()
+    const l = await repos.lists.create({ name: 'L' })
+    await repos.items.addMany(l.id, [{ name: 'oats', qty: 500, unit: 'g', sourceRef: 's' }], { mergeSource: 's' })
+    const r = await repos.items.addMany(l.id, [{ name: 'oats', qty: 750, unit: 'g', sourceRef: 's' }], { mergeSource: 's' })
+    expect(r[0]).toMatchObject({ merged: true, item: { qty: 750 } })
+  })
+})

@@ -21,6 +21,7 @@ import {
 } from '../walk/session'
 import { aisleBlocks, doneCount, itemCount, openCount, type AisleBlock, type ListViewData } from './blocks'
 import { amountText, columnsFor, displayName } from './format'
+import { onListsChanged } from './changed'
 import { takeNotice } from './notice'
 
 trackForeground()
@@ -132,6 +133,19 @@ export function useList(listId: string) {
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loadLocal, refresh]),
+  )
+
+  // another app's event changed the lists while this screen is up: re-read, and show what it left
+  useEffect(
+    () =>
+      onListsChanged(() => {
+        void (async () => {
+          await refresh()
+          const n = takeNotice()
+          if (n) show(n.undo ? 'undo' : 'toast', n.text, n.undo)
+        })()
+      }),
+    [refresh, show],
   )
 
   // a sync brought something in

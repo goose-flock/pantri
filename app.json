@@ -74,7 +74,20 @@
         }
       ],
       "./plugins/withShareTarget",
-      "./plugins/withLauncherShortcut"
+      "./plugins/withLauncherShortcut",
+      [
+        "@goose/flock-link",
+        {
+          "receive": true,
+          "acceptFrom": [
+            "eu.gooseapps.flock.recpy"
+          ],
+          "knownCerts": [],
+          "queries": [
+            "eu.gooseapps.flock.recpy"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

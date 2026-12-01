@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { AppProvider, Body, Screen, Slab, ThemeProvider, useAppFonts } from '@goose/ui-native'
 import { paper } from '@goose/tokens'
+import { FlockInbox } from '../features/flock/FlockInbox'
 import { useIncomingText } from '../features/incoming/useIncomingText'
 import { setPendingText } from '../features/write/pending'
 import { DataProvider, bootstrapData, type AppData } from './_db'
@@ -95,6 +96,7 @@ export default function Layout() {
               <Stack.Screen name="app-icon" />
             </Stack>
             <IncomingText />
+            <FlockInbox />
           </DataProvider>
         </GestureHandlerRootView>
       </ThemeProvider>

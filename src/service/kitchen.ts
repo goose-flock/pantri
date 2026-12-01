@@ -11,7 +11,8 @@ import type { Item, ItemDraft } from '../data/types'
 import { parseBulk } from '../domain/parse'
 import { groupByAisle } from '../domain/categories'
 import { toCsv, toText, type ExportItem, type ExportOptions, type TextOptions } from '../domain/export'
-import { parseHandoff, type RecipeListEvent } from '../domain/handoff'
+import type { ActionApplyEvent, PantriAddItemsInput } from '@goose/flock-events'
+import { toIngredients } from '../domain/handoff'
 import { planFromStock, planNeedsToList, planStockAfterTrip, type Ingredient } from '../domain/stockPlan'
 import { fromJson, toJson } from '../data/repo/base'
 
@@ -131,7 +132,10 @@ export interface HandoffOutcome {
   /** True when this event id was already applied; nothing changed. */
   duplicate?: boolean
   listId?: string
+  /** Lines this apply created or changed. */
   added: Array<{ name: string; qty: number | null; unit: string | null }>
+  /** Lines a re-send found already at the right amount (merged by sourceRef, nothing changed). */
+  unchanged: number
   /** Ingredients left off because stock covers them. */
   covered: string[]
   /** Ingredients where units differ from stock, so they were added in full. */
@@ -140,37 +144,32 @@ export interface HandoffOutcome {
   usesSoon: string[]
 }
 
-const empty = (): HandoffOutcome => ({ ok: true, added: [], covered: [], uncertain: [], usesSoon: [] })
+const empty = (): HandoffOutcome => ({ ok: true, added: [], unchanged: 0, covered: [], uncertain: [], usesSoon: [] })
 
 /**
- * Apply an incoming recipe list. Idempotent per event id. The target list is the
- * event's listId if it exists, else `defaultListId`, else a new list named after
- * the recipe. With subtractStock (default) ingredients already in the pantry are
- * left off or reduced (see planFromStock).
+ * Apply `pantri.add_items`. The event is already checked by the kit's validateActionApply. Idempotent per event id
+ * (handoff_log). The target list is the input's listId when that list exists, else `o.currentListId` (the list Pantri
+ * shows). With subtractStock, ingredients already in the pantry are left off or reduced (see planFromStock). With a
+ * sourceRef, a re-send folds into that source's open lines and keeps the larger amount, so nothing is added twice. One
+ * transaction: nothing is half applied.
  */
-export async function receiveHandoff(repos: Repos, input: unknown, o: { defaultListId?: string | null } = {}): Promise<HandoffOutcome> {
-  const parsed = parseHandoff(input)
-  if (!parsed.ok) return { ...empty(), ok: false, error: parsed.error }
-  const ev: RecipeListEvent = parsed.event
-
+export async function applyAddItems(
+  repos: Repos,
+  event: ActionApplyEvent<PantriAddItemsInput>,
+  o: { currentListId: string },
+): Promise<HandoffOutcome> {
+  const input = event.input
   return repos.db.transaction(async () => {
-    const seen = await repos.db.get<{ result: string; list_id: string | null }>('SELECT result, list_id FROM handoff_log WHERE id=?', [ev.id])
+    const seen = await repos.db.get<{ result: string; list_id: string | null }>('SELECT result, list_id FROM handoff_log WHERE id=?', [event.id])
     if (seen) return { ...fromJson(seen.result, empty()), duplicate: true, listId: seen.list_id ?? undefined }
 
-    let listId: string | null = null
-    for (const cand of [ev.listId, o.defaultListId]) {
-      if (cand && (await repos.lists.get(cand))) {
-        listId = cand
-        break
-      }
-    }
-    if (!listId) listId = (await repos.lists.create({ name: ev.recipe?.title ?? 'Shopping list' })).id
-
+    const listId = input.listId && (await repos.lists.get(input.listId)) ? input.listId : o.currentListId
     const out = empty()
     out.listId = listId
-    let toAdd: Ingredient[] = ev.items
-    if (ev.subtractStock) {
-      const plan = planFromStock(ev.items, await repos.stock.lines())
+    const ingredients = toIngredients(input)
+    let toAdd: Ingredient[] = ingredients
+    if (input.subtractStock) {
+      const plan = planFromStock(ingredients, await repos.stock.lines())
       // Carry each plan line through, so the note lands on the line that is uncertain, not on a same-named one.
       toAdd = plan.lines.flatMap((l): Ingredient[] => {
         if (l.action === 'covered' || !l.buy) return []
@@ -182,22 +181,52 @@ export async function receiveHandoff(repos: Repos, input: unknown, o: { defaultL
       const names = new Map((await repos.stock.all()).map((s) => [s.id, s.name]))
       out.usesSoon = plan.usesSoon.map((id) => names.get(id) ?? id)
     }
+    const sourceRef = input.sourceRef ?? input.recipe?.id ?? null
+    const mergeSource = input.sourceRef
+    // What the source's open lines hold now, to tell a changed line from one a re-send left as it was.
+    const before = new Map<string, { qty: number | null; unit: string | null }>()
+    if (mergeSource != null) {
+      for (const i of await repos.items.forList(listId, { includeChecked: false })) {
+        if (i.sourceRef === mergeSource) before.set(i.id, { qty: i.qty, unit: i.unit })
+      }
+    }
     for (const ing of toAdd) {
-      const r = await repos.items.add(listId, {
-        name: ing.name,
-        qty: ing.qty,
-        unit: ing.unit,
-        note: [ing.note, ing.optional ? 'optional' : null].filter(Boolean).join('; ') || null,
-        aisle: ing.aisle,
-        sourceApp: ev.source,
-        sourceRef: ev.recipe?.id ?? null,
-        sourceTitle: ev.recipe?.title ?? null,
-      })
+      const r = await repos.items.add(
+        listId,
+        {
+          name: ing.name,
+          qty: ing.qty,
+          unit: ing.unit,
+          note: [ing.note, ing.optional ? 'optional' : null].filter(Boolean).join('; ') || null,
+          aisle: ing.aisle,
+          sourceApp: event.askedBy.app,
+          sourceRef,
+          sourceTitle: input.title ?? input.recipe?.title ?? null,
+        },
+        mergeSource != null ? { mergeSource } : {},
+      )
+      const prev = r.merged ? before.get(r.item.id) : undefined
+      before.set(r.item.id, { qty: r.item.qty, unit: r.item.unit })
+      if (prev && prev.qty === r.item.qty && prev.unit === r.item.unit) {
+        out.unchanged++
+        continue
+      }
       out.added.push({ name: r.item.name, qty: r.item.qty, unit: r.item.unit })
     }
-    await repos.db.run('INSERT INTO handoff_log (id, type, list_id, applied_at, result) VALUES (?,?,?,?,?)', [ev.id, ev.type, listId, repos.now(), toJson(out)])
+    await repos.db.run('INSERT INTO handoff_log (id, type, list_id, applied_at, result) VALUES (?,?,?,?,?)', [event.id, event.action, listId, repos.now(), toJson(out)])
     return out
   })
+}
+
+/** Note an event that was not applied (invalid, newer, another type), so it can be told why later. Never blocks a real event with the same id. */
+export async function logIgnoredHandoff(repos: Repos, id: string, type: string, reason: string): Promise<void> {
+  await repos.db.run('INSERT OR IGNORE INTO handoff_log (id, type, list_id, applied_at, result) VALUES (?,?,?,?,?)', [
+    `ignored:${id}`.slice(0, 120),
+    type.slice(0, 80),
+    null,
+    repos.now(),
+    toJson({ ok: false, error: reason }),
+  ])
 }
 
 // ── Views and export ────────────────────────────────────────────────────────
