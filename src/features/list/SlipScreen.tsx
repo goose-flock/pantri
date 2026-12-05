@@ -60,9 +60,12 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
           <Mark size={16} />
           <Label tone="ink" numberOfLines={1} style={{ flexShrink: 1 }}>{list.name}</Label>
         </Pressable>
-        <LabelButton label="More" tone="ink3" onPress={() => setMore(true)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          {showSlab ? <LabelButton label="Add" tone="ink" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} /> : null}
+          <LabelButton label="More" tone="ink3" onPress={() => setMore(true)} />
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: 4, paddingBottom: 12, minHeight: slipEmpty ? 0 : 60 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: 12, rowGap: 8, paddingTop: 4, paddingBottom: 12, minHeight: slipEmpty ? 0 : 60 }}>
         <Figure value={String(ctl.open)} unit="To get" size={empty ? 'current' : 'row'} />
         {slipEmpty ? null : (
           <CapsPill
@@ -99,7 +102,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
       footer={
         <View>
           <ActionBar bar={bar} onClear={ctl.clearBar} />
-          <AddBar empty={empty} withSlab={showSlab} onPress={() => router.push(`/write/${list.id}`)} />
+          {showSlab ? null : <AddBar empty={empty} onPress={() => router.push(`/write/${list.id}`)} />}
           {showSlab ? (
             <Slab
               label="Finish shop"

@@ -210,7 +210,10 @@ function WalkBody({ ctl }: { ctl: ListController }) {
           <Figure value={String(minutes)} unit="Min" size="list" />
           {showStore ? <Label tone="ink2" numberOfLines={1} style={{ flexShrink: 1, marginLeft: 6 }}>{ctl.storeName}</Label> : null}
         </Pressable>
-        <CapsPill label="+ Add" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <LabelButton label="List" tone="ink2" accessibilityLabel="Show the whole list" onPress={ctl.leave} />
+          <CapsPill label="+ Add" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} />
+        </View>
       </View>
       <Hair strong style={{ marginHorizontal: -20 }} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} stickyHeaderIndices={sticky == null ? undefined : [sticky]} keyboardShouldPersistTaps="handled">

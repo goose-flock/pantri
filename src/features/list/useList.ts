@@ -235,17 +235,18 @@ export function useList(listId: string) {
         hapticTick()
         const at = done?.checkedAt ?? Date.now()
         const cand = walkRef.current.candidateTickAt
-        commitWalk(
-          onTick(walkRef.current, at, {
-            storeSet: !!v0?.list.storeId,
-            firstActionSinceForeground: first,
-            candidateStillTicked: cand != null && !!v0?.done.some((i) => i.checkedAt === cand),
-            // open items before this tick; a Not here item was not counted as open
-            openBefore: openCount(blocks0) + (item.unavailable ? 1 : 0),
-          }),
-        )
+        const wasWalking = isWalking(walkRef.current)
+        const next = onTick(walkRef.current, at, {
+          storeSet: !!v0?.list.storeId,
+          firstActionSinceForeground: first,
+          candidateStillTicked: cand != null && !!v0?.done.some((i) => i.checkedAt === cand),
+          // open items before this tick; a Not here item was not counted as open
+          openBefore: openCount(blocks0) + (item.unavailable ? 1 : 0),
+        })
+        commitWalk(next)
         await afterWrite(false)
-        show('undo', `${name} ticked`, () => restoreState(item))
+        // the list turns into the aisle view on its own: say so, and how to get the whole list back
+        show('undo', !wasWalking && isWalking(next) ? `${name} ticked · now in shopping view` : `${name} ticked`, () => restoreState(item))
       }),
     [guard, repos, afterWrite, commitWalk, show, restoreState],
   )
