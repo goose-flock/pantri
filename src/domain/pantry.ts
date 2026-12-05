@@ -9,8 +9,10 @@
  *   Running low  status "need": out, and wanted on the list
  *   Have         everything else that is in the cupboard, folded by place
  *
- * A stock row has no place of its own. The place comes from its aisle (chilled aisles are the fridge, frozen is the
- * freezer, the rest is the cupboard), so nothing new is stored or synced.
+ * A stock row has no place of its own. By default the place comes from its aisle (chilled aisles are the fridge, frozen
+ * is the freezer, the rest is the cupboard). A place the person picked is kept on this phone only, by stock id
+ * (LOCAL.stockPlaces); the synced stock row, and so the item's aisle on the list, is never changed by it.
+ * TODO: the place joins the synced stock row in the end-to-end sharing redesign.
  */
 import type { Stock } from '../data/types'
 import { stockKey } from './stockPlan'
@@ -22,8 +24,12 @@ export type Place = (typeof PLACES)[number]
 export const PLACE_LABELS: Record<Place, string> = { fridge: 'Fridge', freezer: 'Freezer', cupboard: 'Cupboard' }
 
 const FRIDGE_AISLES = new Set(['produce', 'meat_seafood', 'deli', 'dairy_eggs'])
-/** The aisle a new pantry item gets when its place is picked by hand. */
-export const PLACE_AISLE: Record<Place, string> = { fridge: 'dairy_eggs', freezer: 'frozen', cupboard: 'pantry' }
+export type PlaceMap = Readonly<Record<string, Place>>
+
+export const isPlace = (v: unknown): v is Place => (PLACES as readonly unknown[]).includes(v)
+
+/** The place of a stock row: the one picked on this phone, else the one its aisle gives. */
+export const placeFor = (s: Pick<Stock, 'id' | 'aisle'>, places: PlaceMap = {}): Place => places[s.id] ?? placeOf(s.aisle)
 
 export function placeOf(aisle: string): Place {
   if (aisle === 'frozen') return 'freezer'
@@ -115,6 +121,8 @@ export interface PantryView {
   have: HaveGroup[]
   /** use soon + have */
   inStock: number
+  /** the places picked on this phone, by stock id */
+  places: PlaceMap
 }
 
 const byName = (a: Stock, b: Stock) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
@@ -127,10 +135,10 @@ export function isUseSoon(s: Stock, today: string): boolean {
 }
 
 /**
- * Sorts the stock into the three parts. `onList` holds the stockKey of every open line on the shopping list.
+ * Sorts the stock into the three parts. `places` is the phone's own picks. `onList` holds the stockKey of every open line on the shopping list.
  * Use soon runs earliest date first (expired on top), then rows marked "use soon" with no date, by name.
  */
-export function buildPantry(stock: readonly Stock[], onList: ReadonlySet<string>, today: string): PantryView {
+export function buildPantry(stock: readonly Stock[], onList: ReadonlySet<string>, today: string, places: PlaceMap = {}): PantryView {
   const useSoon: SoonRow[] = []
   const low: LowRow[] = []
   const rest: Stock[] = []
@@ -144,9 +152,9 @@ export function buildPantry(stock: readonly Stock[], onList: ReadonlySet<string>
   const have: HaveGroup[] = PLACES.map((place) => ({
     place,
     label: PLACE_LABELS[place],
-    items: rest.filter((s) => placeOf(s.aisle) === place).sort(byName),
+    items: rest.filter((s) => placeFor(s, places) === place).sort(byName),
   })).filter((g) => g.items.length > 0)
-  return { useSoon, low, have, inStock: useSoon.length + rest.length }
+  return { useSoon, low, have, inStock: useSoon.length + rest.length, places }
 }
 
 /** "Today", "Tomorrow", "3 days", "2 days ago": the days-left figure in words, for screen readers and small print. */

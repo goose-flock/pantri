@@ -8,15 +8,30 @@
 import type { Repos } from '../data/repo'
 import type { Item, Stock } from '../data/types'
 import { categorise } from '../domain/categorise'
-import { buildPantry, placeOf, PLACE_AISLE, type PantryView, type Place } from '../domain/pantry'
+import { buildPantry, isPlace, placeOf, type PantryView, type Place, type PlaceMap } from '../domain/pantry'
+import { LOCAL } from '../data/keys'
 import { parseQuantityText } from '../domain/parse'
 import { formatQty } from '../domain/units'
 import { stockKey, type StockStatus } from '../domain/stockPlan'
 
+/** The places picked on this phone (local only), by stock id. */
+export async function loadPlaces(repos: Repos): Promise<PlaceMap> {
+  const raw = await repos.local.get<Record<string, unknown>>(LOCAL.stockPlaces, {})
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => isPlace(v))) as PlaceMap
+}
+
+/** Keeps `place` for this item on this phone; the default for its aisle is not stored. Never touches the stock row. */
+async function setPlace(repos: Repos, id: string, place: Place | null, aisle: string): Promise<void> {
+  const map = { ...(await loadPlaces(repos)) }
+  if (place && place !== placeOf(aisle)) map[id] = place
+  else delete map[id]
+  await repos.local.set(LOCAL.stockPlaces, map)
+}
+
 /** The pantry sorted for the screen: `today` is "YYYY-MM-DD"; "on list" is read from the open lines of `listId`. */
 export async function loadPantry(repos: Repos, listId: string, today: string): Promise<PantryView> {
   const open = await repos.items.forList(listId, { includeChecked: false })
-  return buildPantry(await repos.stock.all(), new Set(open.map((i) => stockKey(i.name))), today)
+  return buildPantry(await repos.stock.all(), new Set(open.map((i) => stockKey(i.name))), today, await loadPlaces(repos))
 }
 
 /** "+ List": a running-low row goes onto the list in one step (an open line with the same name is kept, not doubled). */
@@ -37,15 +52,15 @@ export interface StockForm {
   /** "2 kg", "6", "" */
   amount: string
   status: StockStatus
-  /** null = leave the place as it is (or guess it from the name for a new item) */
+  /** null = leave the place as it is (the aisle's default for a new item) */
   place: Place | null
   /** "YYYY-MM-DD" or null */
   bestBefore: string | null
 }
 
 /**
- * Adds a pantry item, or changes the one with `id`. A name another item has throws 'exists'. A place that differs from
- * where the aisle puts the item moves its aisle to that place's usual aisle.
+ * Adds a pantry item, or changes the one with `id`. A name another item has throws 'exists'. The place is kept on this
+ * phone only; the item's aisle (and so where it lands on the list) never changes because of it.
  */
 export async function saveStock(repos: Repos, form: StockForm, id: string | null): Promise<Stock> {
   const name = form.name.trim().replace(/\s+/g, ' ')
@@ -56,14 +71,15 @@ export async function saveStock(repos: Repos, form: StockForm, id: string | null
     if (id) {
       const cur = await repos.stock.get(id)
       if (!cur) throw new Error('gone')
-      const aisle = form.place && form.place !== placeOf(cur.aisle) ? PLACE_AISLE[form.place] : undefined
-      const row = await repos.stock.update(id, { name, status: form.status, ...amount, bestBefore: form.bestBefore, ...(aisle ? { aisle } : {}) })
+      const row = await repos.stock.update(id, { name, status: form.status, ...amount, bestBefore: form.bestBefore })
+      if (form.place) await setPlace(repos, id, form.place, cur.aisle)
       return row!
     }
     if (await repos.stock.byName(name)) throw new Error('exists')
     const guess = categorise(name, { overrides: await repos.overrides.map() }).aisle as string
-    const aisle = form.place && form.place !== placeOf(guess) ? PLACE_AISLE[form.place] : guess
-    return repos.stock.upsertByName({ name, status: form.status, ...amount, aisle, bestBefore: form.bestBefore })
+    const row = await repos.stock.upsertByName({ name, status: form.status, ...amount, aisle: guess, bestBefore: form.bestBefore })
+    if (form.place) await setPlace(repos, row.id, form.place, guess)
+    return row
   })
 }
 

@@ -8,7 +8,7 @@ import { Body, Figure, Label, Screen, UndoBar, useTheme } from '@goose/ui-native
 import { useRepos } from '../../app/_db'
 import { resolveCurrentList } from '../../data/current'
 import type { Stock } from '../../data/types'
-import { daysWords, dayOf, PLACE_LABELS, placeOf, reminderLine, type PantryView, type ReminderPrefs } from '../../domain/pantry'
+import { daysWords, dayOf, PLACE_LABELS, placeFor, reminderLine, type PantryView, type ReminderPrefs } from '../../domain/pantry'
 import { loadPantry, amountText, stockToList } from '../../service/pantry'
 import { notifyListChanged } from '../../share'
 import { AddBar } from '../list/AddBar'
@@ -111,7 +111,7 @@ export function PantryScreen() {
       {right}
     </Pressable>
   )
-  const subFor = (s: Stock, extra?: string) => [PLACE_LABELS[placeOf(s.aisle)], amountText(s) || null, extra].filter(Boolean).join(' · ')
+  const subFor = (s: Stock, extra?: string) => [PLACE_LABELS[placeFor(s, view?.places)], amountText(s) || null, extra].filter(Boolean).join(' · ')
 
   return (
     <Screen

@@ -15,6 +15,8 @@ export const LOCAL = {
   keepAwake: 'pref.keepAwake',
   /** Look: 'black' (default), 'paper' or 'phone'. The key the Flock's apps share. */
   look: 'flock.look',
+  /** Pantry place per stock id, { [stockId]: 'fridge' | 'freezer' | 'cupboard' }; local only. Absent = the place the aisle gives. */
+  stockPlaces: 'pref.stockPlaces',
   /** Pantry expiry reminders: { on, daysBefore, hour } (local notifications, this phone only) */
   expiryReminder: 'pref.expiryReminder',
   /** first-run hint under the Slip grid, shown once */

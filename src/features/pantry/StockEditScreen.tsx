@@ -2,14 +2,14 @@
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { Alert, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Body, Chips, Label, Screen, Slab } from '@goose/ui-native'
 import { useRepos } from '../../app/_db'
 import { categorise } from '../../domain/categorise'
 import { addDays, dayOf, daysLeft, daysWords, isDay, parseDay, PLACES, PLACE_LABELS, placeOf, type Place } from '../../domain/pantry'
 import { STOCK_STATUSES, type StockStatus } from '../../domain/stockPlan'
-import { amountText, removeStock, saveStock } from '../../service/pantry'
+import { amountText, loadPlaces, removeStock, saveStock } from '../../service/pantry'
 import { askReminderPermission, reminderPermission } from '../../lib/reminders'
 import { displayName } from '../list/format'
 import { setNotice } from '../list/notice'
@@ -49,7 +49,7 @@ export function StockEditScreen({ id }: { id: string }) {
   useEffect(() => {
     if (isNew) return
     let live = true
-    void repos.stock.get(id).then((s) => {
+    void Promise.all([repos.stock.get(id), loadPlaces(repos)]).then(([s, places]) => {
       if (!live) return
       if (!s) {
         router.back()
@@ -59,6 +59,7 @@ export function StockEditScreen({ id }: { id: string }) {
       setAmount(amountText(s))
       setStatus(s.status)
       setAisle(s.aisle)
+      setPlace(places[s.id] ?? null)
       setDate(s.bestBefore)
       setTyped(s.bestBefore ? shortDay(s.bestBefore) : '')
       setReady(true)
@@ -92,7 +93,7 @@ export function StockEditScreen({ id }: { id: string }) {
     setError(null)
     try {
       await saveStock(repos, { name, amount, status, place: place ?? (isNew ? shownPlace : null), bestBefore: date }, isNew ? null : id)
-      if (date && (await loadReminderPrefs(repos)).on && (await reminderPermission()) === 'undetermined') await askReminderPermission()
+      if (date && (await loadReminderPrefs(repos)).on && (await reminderPermission()) === 'undetermined') await offerReminders()
       await refreshReminders(repos)
       router.back()
     } catch (e) {
@@ -100,6 +101,20 @@ export function StockEditScreen({ id }: { id: string }) {
       setError(e instanceof Error && e.message === 'exists' ? `${displayName(name.trim())} is already in the pantry.` : "Couldn't save that. Try again.")
     }
   }
+
+  /** The first dated item: say why in one sentence, then let the phone ask. */
+  const offerReminders = () =>
+    new Promise<void>((done) => {
+      Alert.alert(
+        'Remind you before it goes off?',
+        'Pantri can send a reminder before something in your pantry goes off. It is made on this phone; nothing is sent anywhere.',
+        [
+          { text: 'Not now', style: 'cancel', onPress: () => done() },
+          { text: 'Allow', onPress: () => void askReminderPermission().then(() => done()) },
+        ],
+        { cancelable: true, onDismiss: () => done() },
+      )
+    })
 
   const remove = async () => {
     const undo = await removeStock(repos, id)

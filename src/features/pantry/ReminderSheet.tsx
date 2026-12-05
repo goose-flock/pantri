@@ -24,7 +24,6 @@ export function ReminderSheet({ visible, prefs, onClose }: { visible: boolean; p
 
   const change = async (next: ReminderPrefs) => {
     setP(next)
-    if (next.on && perm !== 'granted') setPerm(await askReminderPermission())
     await saveReminderPrefs(repos, next)
   }
 
@@ -53,10 +52,16 @@ export function ReminderSheet({ visible, prefs, onClose }: { visible: boolean; p
           />
         </View>
       ) : null}
-      {p.on && perm !== 'granted' ? (
+      {p.on && perm === 'denied' ? (
         <View style={{ marginTop: 16, gap: 10 }}>
-          <Body size="secondary" tone="warn">Pantri cannot show notifications yet.</Body>
-          <CapsPill label={perm === 'denied' ? 'Open phone settings' : 'Allow notifications'} onPress={() => (perm === 'denied' ? void Linking.openSettings() : void change(p))} style={{ alignSelf: 'flex-start' }} />
+          <Body size="secondary" tone="warn">Notifications are off for Pantri, so no reminder can show.</Body>
+          <CapsPill label="Open phone settings" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'flex-start' }} />
+        </View>
+      ) : null}
+      {p.on && perm === 'undetermined' ? (
+        <View style={{ marginTop: 16, gap: 10 }}>
+          <Body size="secondary" tone="ink2">Your phone will ask once, when you save the first item with a date.</Body>
+          <CapsPill label="Allow notifications now" onPress={() => void askReminderPermission().then(setPerm).then(() => saveReminderPrefs(repos, p))} style={{ alignSelf: 'flex-start' }} />
         </View>
       ) : null}
       <Body size="secondary" tone="ink3" style={{ marginTop: 16 }}>Reminders are made on this phone. Nothing is sent anywhere.</Body>
