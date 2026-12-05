@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * The native-import guard: every app is web-capable by construction, so a native-only package is
- * imported in exactly one seam module, and expo-notifications is only the local-reminder seam (no push, no token).
+ * imported in exactly one seam module, and the local reminders (modules/pantri-reminders) are the only notification seam (no push, no token, no Firebase).
  */
 const SRC = join(__dirname, '..')
 
@@ -18,7 +18,8 @@ const SEAMS: Record<string, string[]> = {
   'expo-file-system': ['lib/shareOut.ts'],
   'expo-sharing': ['lib/shareOut.ts'],
   'pantri-share-in': ['features/incoming/useIncomingText.ts'],
-  'expo-notifications': ['lib/reminders.ts'], // local reminders only, no push
+  'pantri-reminders': ['lib/reminders.ts'], // local reminders only, no push
+  'expo-notifications': [], // not a dependency: it brings Google's Firebase Cloud Messaging into the APK
 }
 
 function walk(dir: string): string[] {

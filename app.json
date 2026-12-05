@@ -72,7 +72,6 @@
           "notificationIcon": "./assets/icons/cutout/monochrome.png"
         }
       ],
-      "expo-notifications",
       "./plugins/withShareTarget",
       "./plugins/withLauncherShortcut",
       [
