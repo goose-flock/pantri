@@ -12,6 +12,7 @@ import { LOCAL } from '../../data/keys'
 import { finishShop, undoFinish } from '../../service/trip'
 import { listView } from '../../service/kitchen'
 import { notifyListChanged } from '../../share'
+import { refreshReminders } from '../pantry/reminders'
 import { walkOrderProposal } from '../done/proposal'
 import { setNotice } from '../list/notice'
 import { hasWalk, isExpired, type WalkState } from '../walk/session'
@@ -64,15 +65,17 @@ function Inner({ listId }: { listId: string }) {
       const name = (await repos.local.get<string | null>(LOCAL.deviceName, null)) || null
       const r = await finishShop(repos, listId, { unavailable: mode, walk, deviceName: name })
       notifyListChanged(listId)
+      void refreshReminders(repos)
       const proposal = await walkOrderProposal(repos, r.tripId)
       if (proposal) {
         router.replace(`/done/${listId}?trip=${r.tripId}`)
         return
       }
       setNotice({
-        text: `Shop finished · ${r.cleared} cleared`,
+        text: r.stocked > 0 ? `Shop finished · ${r.stocked} in your pantry` : `Shop finished · ${r.cleared} cleared`,
         undo: async () => {
           await undoFinish(repos, r.tripId)
+          void refreshReminders(repos)
           notifyListChanged(listId)
         },
       })
@@ -93,7 +96,7 @@ function Inner({ listId }: { listId: string }) {
           </View>
           <Figure value={String(counts.bought)} unit="Bought" size="row" />
           <Label tone="ink2" style={{ marginTop: 12 }}>{`${counts.still} still on the list`}</Label>
-          {counts.bought > 0 ? <Body size="secondary" tone="ink3" style={{ marginTop: 6 }}>{`Finishing clears the ${counts.bought} bought. You can undo it right after.`}</Body> : null}
+          {counts.bought > 0 ? <Body size="secondary" tone="ink3" style={{ marginTop: 6 }}>{`Finishing clears the ${counts.bought} bought and puts them in your pantry. You can undo it right after.`}</Body> : null}
           {counts.notHere > 0 ? (
             <View style={{ marginTop: 20 }}>
               <Label tone="ink2" style={{ marginBottom: 10 }}>{`Not here · ${counts.notHere}`}</Label>

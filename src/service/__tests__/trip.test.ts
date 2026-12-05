@@ -33,8 +33,8 @@ describe('finishShop', () => {
     expect(trip.startedAt).toBe(t1)
     // the ticked items are gone from the list, the open one stays
     expect((await repos.items.forList(list.id)).map((i) => i.name)).toEqual(['rice'])
-    // finishing a shop writes no stock
-    expect(await repos.stock.all()).toHaveLength(0)
+    // what was bought is in the pantry, what was not ticked is not
+    expect((await repos.stock.all()).map((x) => x.name).sort()).toEqual(['eggs', 'milk'])
   })
 
   it('takes walk, started_at and open_at_start from the session, and ends it', async () => {

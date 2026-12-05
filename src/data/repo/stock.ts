@@ -86,6 +86,35 @@ export function createStockRepo(db: Db, opts?: RepoOptions) {
     return r.changes > 0
   }
 
+  /**
+   * Change one row by id: any of name, status, amount, unit, aisle, best-before (a date or null). A new name that another
+   * live row already has throws 'exists' and changes nothing. Returns the row, or null when it is gone.
+   */
+  async function update(id: string, patch: Partial<StockInput>): Promise<Stock | null> {
+    const cur = await get(id)
+    if (!cur) return null
+    const fields: Record<string, string | number | null> = {}
+    if (patch.name !== undefined) {
+      const name = patch.name.trim().replace(/\s+/g, ' ')
+      if (!name) throw new Error('stock name is empty')
+      const key = stockKey(name)
+      const other = await byName(name)
+      if (other && other.id !== id) throw new Error('exists')
+      fields.name = name
+      fields.normalized_name = key
+    }
+    if (patch.status !== undefined && STOCK_STATUSES.includes(patch.status)) fields.status = patch.status
+    if (patch.qty !== undefined) fields.qty = patch.qty != null && patch.qty >= 0 ? patch.qty : null
+    if (patch.unit !== undefined) {
+      const u = patch.unit ? parseUnit(patch.unit) : null
+      fields.unit = typeof u === 'string' ? u : null
+    }
+    if (patch.aisle !== undefined) fields.aisle = patch.aisle
+    if (patch.bestBefore !== undefined) fields.best_before = isDay(patch.bestBefore) ? patch.bestBefore : null
+    await patchRow(ctx, 'stock', id, fields)
+    return get(id)
+  }
+
   /** Have/soon items whose best-before date is within `days` of `today` (YYYY-MM-DD), earliest first. Includes already expired. */
   async function expiring(today: string, days = 3): Promise<Stock[]> {
     if (!isDay(today)) return []
@@ -97,11 +126,19 @@ export function createStockRepo(db: Db, opts?: RepoOptions) {
     return rows.map(toStock)
   }
 
+  /** Undo of remove: the row comes back (a live row with the same name wins and the restore does nothing). */
+  async function restore(id: string): Promise<boolean> {
+    const r = await db.get('SELECT * FROM stock WHERE id=? AND deleted=1', [id])
+    if (!r || (await byName(r.name as string))) return false
+    const x = await db.run('UPDATE stock SET deleted=0, updated_at=? WHERE id=? AND deleted=1', [ctx.now(), id])
+    return x.changes > 0
+  }
+
   /** Stock in the shape the planner wants. */
   async function lines(): Promise<Array<StockLine & { aisle: string }>> {
     return (await all()).map((s) => ({ id: s.id, name: s.name, status: s.status, qty: s.qty, unit: s.unit, aisle: s.aisle }))
   }
 
-  return { get, byName, all, upsertByName, setStatus, remove, expiring, lines }
+  return { get, byName, all, upsertByName, update, setStatus, remove, restore, expiring, lines }
 }
 export type StockRepo = ReturnType<typeof createStockRepo>
