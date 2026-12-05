@@ -3,13 +3,13 @@
 
 /**
  * Local-only key/value state (table local_kv, never synced): the current list, hints, the device id and name, walk
- * sessions, drafts and preferences. Keys are namespaced: ui.*, hint.*, device.*, walk.*, draft.*, pref.*.
+ * sessions, drafts and preferences. Keys are namespaced: ui.*, hint.*, device.*, walk.*, draft.*, pref.*, flock.* (settings the Flock's apps share by name).
  */
 import type { Db } from '../db'
 import { fromJson, toJson } from './base'
 
-export const LOCAL_NAMESPACES = ['ui', 'hint', 'device', 'walk', 'draft', 'pref'] as const
-const KEY = /^(ui|hint|device|walk|draft|pref)\.[A-Za-z0-9_.:-]+$/
+export const LOCAL_NAMESPACES = ['ui', 'hint', 'device', 'walk', 'draft', 'pref', 'flock'] as const
+const KEY = /^(ui|hint|device|walk|draft|pref|flock)\.[A-Za-z0-9_.:-]+$/
 
 function check(key: string): void {
   if (!KEY.test(key)) throw new Error(`local key must be ${LOCAL_NAMESPACES.join('|')}.<name>: ${key}`)

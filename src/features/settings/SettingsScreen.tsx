@@ -16,7 +16,8 @@ import { iconLabel } from './iconSets'
 import { Field, Header, Hairline, ErrorLine, Note, goBack } from './parts'
 import { useLoad } from './useLoad'
 import { NAME_MAX, confirmMatches, deleteEverything, saveDeviceName, DELETE_PHRASE } from './store'
-import { THEME_OPTIONS, applyTheme, toThemePref, type ThemePref } from './theme'
+import { LOOK_OPTIONS, loadLook, saveLook, type LookPref } from './look'
+import { applyLook } from './theme'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -60,7 +61,7 @@ interface Loaded {
   name: string
   haptics: boolean
   awake: boolean
-  theme: ThemePref
+  look: LookPref
 }
 
 export function SettingsScreen() {
@@ -70,7 +71,7 @@ export function SettingsScreen() {
       name: await repos.local.get<string>(LOCAL.deviceName, ''),
       haptics: await repos.local.get<boolean>(LOCAL.haptics, true),
       awake: await repos.local.get<boolean>(LOCAL.keepAwake, true),
-      theme: toThemePref(await repos.local.get<string>(LOCAL.theme, 'system')),
+      look: await loadLook(repos),
     }),
     [repos],
   )
@@ -90,7 +91,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const [name, setName] = useState(initial.name)
   const [haptics, setHaptics] = useState(initial.haptics)
   const [awake, setAwake] = useState(initial.awake)
-  const [theme, setTheme] = useState<ThemePref>(initial.theme)
+  const [look, setLook] = useState<LookPref>(initial.look)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
@@ -113,10 +114,10 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     await repos.local.set(LOCAL.keepAwake, v)
   }
 
-  async function chooseTheme(v: ThemePref) {
-    setTheme(v)
-    applyTheme(v)
-    await repos.local.set(LOCAL.theme, v)
+  async function chooseLook(v: LookPref) {
+    setLook(v)
+    applyLook(v)
+    await saveLook(repos, v)
   }
 
   async function wipe() {
@@ -153,8 +154,9 @@ function SettingsForm({ initial }: { initial: Loaded }) {
         <Toggle label="Keep the screen on while shopping" value={awake} onChange={(v) => void toggleAwake(v)} />
       </Section>
 
-      <Section title="Appearance">
-        <CapsSegmented options={THEME_OPTIONS} value={theme} onChange={(v) => void chooseTheme(v)} accessibilityLabel="Light or dark" />
+      <Section title="Look">
+        <CapsSegmented options={LOOK_OPTIONS} value={look} onChange={(v) => void chooseLook(v)} accessibilityLabel="Look" />
+        <Note>Walk mode stays black whatever you pick.</Note>
         {isIconSwitchingSupported ? <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push('/app-icon' as never)} /> : null}
       </Section>
 

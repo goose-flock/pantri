@@ -13,8 +13,10 @@ export const LOCAL = {
   haptics: 'pref.haptics',
   /** keep the screen on while shopping (default true) */
   keepAwake: 'pref.keepAwake',
-  /** Appearance: 'system' (default), 'light' or 'dark' */
-  theme: 'pref.theme',
+  /** Look: 'black' (default), 'paper' or 'phone'. The key the Flock's apps share. */
+  look: 'flock.look',
+  /** Pantry expiry reminders: { on, daysBefore, hour } (local notifications, this phone only) */
+  expiryReminder: 'pref.expiryReminder',
   /** first-run hint under the Slip grid, shown once */
   hintSlip: 'hint.slip',
   /** hint under the current aisle in walk mode, shown once */
