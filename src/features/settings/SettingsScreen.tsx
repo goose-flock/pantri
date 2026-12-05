@@ -13,6 +13,7 @@ import { CapsPill, CapsSegmented } from '../list/ui'
 import { useRepos } from '../../app/_db'
 import { LOCAL } from '../../data/keys'
 import { leaveShare } from '../../share'
+import { refreshReminders } from '../pantry/reminders'
 import { iconLabel } from './iconSets'
 import { Field, Header, Hairline, ErrorLine, Note, goBack } from './parts'
 import { useLoad } from './useLoad'
@@ -127,7 +128,10 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     setError(null)
     try {
       await deleteEverything(repos, (id) => leaveShare(repos, id))
+      await refreshReminders(repos) // the pantry is gone: so are its reminders
       setHapticsEnabled(true)
+      setLook('black')
+      applyLook('black') // the wipe took the Look setting with it
       setTyped('')
       setConfirming(false)
       router.dismissTo('/')

@@ -15,8 +15,23 @@ export async function saveReminderPrefs(repos: Repos, p: ReminderPrefs): Promise
   await refreshReminders(repos)
 }
 
-/** Plans the reminders from the stock and the setting and hands them to the phone. Call after any pantry change. */
-export async function refreshReminders(repos: Repos, now: Date = new Date()): Promise<void> {
-  const prefs = await loadReminderPrefs(repos)
-  await scheduleReminders(planReminders(await repos.stock.all(), prefs, now))
+// One refresh at a time: scheduleReminders clears and then schedules, so two overlapping runs (the app opening while a
+// save finishes) would both clear first and then both schedule, and every reminder would show twice.
+let queue: Promise<void> = Promise.resolve()
+
+/**
+ * Plans the reminders from the stock and the setting and hands them to the phone. Call after any pantry change.
+ * Best effort: a failure leaves the pantry alone and the next refresh tries again.
+ */
+export function refreshReminders(repos: Repos, now?: Date): Promise<void> {
+  const run = queue.then(async () => {
+    try {
+      const prefs = await loadReminderPrefs(repos)
+      await scheduleReminders(planReminders(await repos.stock.all(), prefs, now ?? new Date()))
+    } catch {
+      // nothing to show
+    }
+  })
+  queue = run
+  return run
 }

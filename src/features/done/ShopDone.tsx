@@ -13,6 +13,7 @@ import { useRepos } from '../../app/_db'
 import type { Trip } from '../../data/types'
 import { labelFor } from '../../domain/export'
 import { undoFinish } from '../../service/trip'
+import { refreshReminders } from '../pantry/reminders'
 import { Header, Hairline, ErrorLine, Note, TextAction } from '../settings/parts'
 import { walkOrderProposal, type WalkOrderProposal } from './proposal'
 import { finishedLine, footnote, notHereSentence, walkMinutes, walkSentence } from './summary'
@@ -82,6 +83,7 @@ export function ShopDone() {
     if (!data) return
     try {
       await undoFinish(repos, data.trip.id)
+      void refreshReminders(repos)
       toList()
     } catch {
       setUndo(false)

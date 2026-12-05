@@ -23,6 +23,8 @@ export const LOCAL = {
   expiryReminder: 'pref.expiryReminder',
   /** first-run hint under the Slip grid, shown once */
   hintSlip: 'hint.slip',
+  /** the pantry has offered the reminder permission once (Not now is an answer; the reminder sheet can still ask) */
+  hintReminders: 'hint.reminders',
   /** hint under the current aisle in walk mode, shown once */
   hintWalk: 'hint.walk',
   /** the walk session of a list (WalkState) */

@@ -6,6 +6,7 @@ import { Alert, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Body, Chips, Label, Screen, Slab } from '@goose/ui-native'
 import { useRepos } from '../../app/_db'
+import { LOCAL } from '../../data/keys'
 import { categorise } from '../../domain/categorise'
 import { addDays, dayOf, daysLeft, daysWords, isDay, parseDay, PLACES, PLACE_LABELS, placeOf, type Place } from '../../domain/pantry'
 import { STOCK_STATUSES, type StockStatus } from '../../domain/stockPlan'
@@ -80,20 +81,24 @@ export function StockEditScreen({ id }: { id: string }) {
   const onTyped = (t: string) => {
     setTyped(t)
     const d = parseDay(t, today)
-    if (d) setDate(d)
-    else if (!t.trim()) setDate(null)
+    // text that is not a date must not leave the date it used to be: it is shown as wrong and Save waits
+    setDate(d)
   }
-  const dateBad = typed.trim() !== '' && !parseDay(typed, today) && !isDay(date)
+  const dateBad = typed.trim() !== '' && !isDay(date)
 
   if (!ready) return <Screen mode="theme" />
 
   const save = async () => {
-    if (busy || !name.trim()) return
+    if (busy || !name.trim() || dateBad) return
     setBusy(true)
     setError(null)
     try {
       await saveStock(repos, { name, amount, status, place: place ?? (isNew ? shownPlace : null), bestBefore: date }, isNew ? null : id)
-      if (date && (await loadReminderPrefs(repos)).on && (await reminderPermission()) === 'undetermined') await offerReminders()
+      if (date && (await loadReminderPrefs(repos)).on && (await reminderPermission()) === 'undetermined' && !(await repos.local.get<boolean>(LOCAL.hintReminders, false))) {
+        // once: a "Not now" is an answer, not a question to ask again at every dated item
+        await repos.local.set(LOCAL.hintReminders, true)
+        await offerReminders()
+      }
       await refreshReminders(repos)
       router.back()
     } catch (e) {
