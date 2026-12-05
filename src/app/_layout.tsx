@@ -90,6 +90,7 @@ export default function Layout() {
               {/* Sheets draw their own surface over the list. */}
               <Stack.Screen name="lists" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
               <Stack.Screen name="item/[id]" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+              <Stack.Screen name="item-edit/[id]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="finish/[listId]" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
               <Stack.Screen name="write/[listId]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="join" options={{ presentation: 'modal' }} />
