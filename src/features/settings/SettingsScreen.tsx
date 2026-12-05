@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native'
 import Constants from 'expo-constants'
 import { router, useFocusEffect } from 'expo-router'
 import { getIcon, isIconSwitchingSupported } from '@goose/app-icons'
+import type { Look } from '@goose/tokens'
 import { Body, FlockAbout, Label, Screen, Switch, setHapticsEnabled, useTheme } from '@goose/ui-native'
 import { CapsPill, CapsSegmented } from '../list/ui'
 import { useRepos } from '../../app/_db'
@@ -16,7 +17,7 @@ import { iconLabel } from './iconSets'
 import { Field, Header, Hairline, ErrorLine, Note, goBack } from './parts'
 import { useLoad } from './useLoad'
 import { NAME_MAX, confirmMatches, deleteEverything, saveDeviceName, DELETE_PHRASE } from './store'
-import { LOOK_OPTIONS, loadLook, saveLook, type LookPref } from './look'
+import { LOOK_OPTIONS, loadLook, saveLook } from './look'
 import { applyLook } from './theme'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -61,7 +62,7 @@ interface Loaded {
   name: string
   haptics: boolean
   awake: boolean
-  look: LookPref
+  look: Look
 }
 
 export function SettingsScreen() {
@@ -91,7 +92,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const [name, setName] = useState(initial.name)
   const [haptics, setHaptics] = useState(initial.haptics)
   const [awake, setAwake] = useState(initial.awake)
-  const [look, setLook] = useState<LookPref>(initial.look)
+  const [look, setLook] = useState<Look>(initial.look)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
@@ -114,7 +115,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     await repos.local.set(LOCAL.keepAwake, v)
   }
 
-  async function chooseLook(v: LookPref) {
+  async function chooseLook(v: Look) {
     setLook(v)
     applyLook(v)
     await saveLook(repos, v)
@@ -193,7 +194,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
       <View style={{ marginTop: 28 }}>
         <Hairline />
         <View style={{ marginTop: 16 }}>
-          <FlockAbout app="pantri" version={version} />
+          <FlockAbout app="pantri" version={version} hasAccount={false} />
         </View>
       </View>
       <View style={{ height: 32 }} />

@@ -3,26 +3,22 @@
 
 /**
  * The Look setting: true black (default), Paper (the light tokens) or like the phone. Stored under `flock.look`, the
- * name the Flock's apps share. No React, so tests can load it.
+ * name the Flock's apps share (the type, key and parser are the kit's `Look`, `LOOK_KEY`, `parseLook`). No React, so tests can load it.
  */
+import { parseLook, type Look } from '@goose/tokens'
 import type { Repos } from '../../data/repo'
 import { LOCAL } from '../../data/keys'
 
-export type LookPref = 'black' | 'paper' | 'phone'
-
-export const LOOK_OPTIONS: readonly { value: LookPref; label: string }[] = [
+export const LOOK_OPTIONS: readonly { value: Look; label: string }[] = [
   { value: 'black', label: 'Black' },
   { value: 'paper', label: 'Paper' },
   { value: 'phone', label: 'Like phone' },
 ]
 
-/** Anything but a known value is Black: a phone that never chose, and a stray value. */
-export const toLook = (v: unknown): LookPref => (v === 'paper' || v === 'phone' ? v : 'black')
-
-export async function loadLook(repos: Repos): Promise<LookPref> {
-  return toLook(await repos.local.get<string | null>(LOCAL.look, null))
+export async function loadLook(repos: Repos): Promise<Look> {
+  return parseLook(await repos.local.get<string | null>(LOCAL.look, null))
 }
 
-export async function saveLook(repos: Repos, look: LookPref): Promise<void> {
+export async function saveLook(repos: Repos, look: Look): Promise<void> {
   await repos.local.set(LOCAL.look, look)
 }

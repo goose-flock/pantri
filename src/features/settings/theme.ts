@@ -3,8 +3,8 @@
 
 /** Applies the Look: forcing the colour scheme makes every useColorScheme() follow it. */
 import { Appearance } from 'react-native'
-import type { LookPref } from './look'
+import { resolveLook, type Look } from '@goose/tokens'
 
-export function applyLook(look: LookPref): void {
-  Appearance.setColorScheme(look === 'phone' ? 'unspecified' : look === 'paper' ? 'light' : 'dark')
+export function applyLook(look: Look): void {
+  Appearance.setColorScheme(look === 'phone' ? 'unspecified' : resolveLook(look, null))
 }

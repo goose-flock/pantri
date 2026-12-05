@@ -52,18 +52,20 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
 
   const header = (
     <View>
-      <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* Wraps instead of shrinking: with Add shown (something ticked) the three buttons can leave too little room, and the name
+          must stay whole, so the buttons drop under it rather than cutting it to "SHOPPING LI…". */}
+      <View style={{ minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${list.name}. Your lists`}
           onPress={() => router.push('/lists')}
-          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, maxWidth: '100%' }}
         >
           <Mark size={16} />
           <Label tone="ink" numberOfLines={1} style={{ flexShrink: 1 }}>{list.name}</Label>
           <ChevronDown size={14} color={palette.ink3} />
         </Pressable>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
           {showSlab ? <LabelButton label="Add" tone="ink" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} /> : null}
           <LabelButton label="Pantry" tone="ink2" onPress={() => router.push('/pantry')} />
           <LabelButton label="More" tone="ink3" onPress={() => setMore(true)} />

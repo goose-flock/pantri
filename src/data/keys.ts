@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional permission: see ADDITIONAL-PERMISSION.md
 
+import { LOOK_KEY } from '@goose/tokens'
+
 /** Keys of the local key/value state (repos.local). */
 export const LOCAL = {
   /** id of the list the phone shows; resolved by resolveCurrentList */
@@ -14,7 +16,7 @@ export const LOCAL = {
   /** keep the screen on while shopping (default true) */
   keepAwake: 'pref.keepAwake',
   /** Look: 'black' (default), 'paper' or 'phone'. The key the Flock's apps share. */
-  look: 'flock.look',
+  look: LOOK_KEY,
   /** Pantry place per stock id, { [stockId]: 'fridge' | 'freezer' | 'cupboard' }; local only. Absent = the place the aisle gives. */
   stockPlaces: 'pref.stockPlaces',
   /** Pantry expiry reminders: { on, daysBefore, hour } (local notifications, this phone only) */
