@@ -177,7 +177,8 @@ export function StockEditScreen({ id }: { id: string }) {
           <CapsPill label="Remove" onPress={() => void remove()} style={{ alignSelf: 'flex-start', marginTop: 16 }} />
         </>
       )}
-      <View style={{ height: 24 }} />
+      {/* room to scroll the last field clear of the keyboard and the Add/Save bar that rides above it */}
+      <View style={{ height: 24 + kb + (name.trim() ? 100 : 0) }} />
     </Screen>
   )
 }
