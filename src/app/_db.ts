@@ -15,6 +15,7 @@ import { openDb, type Db } from '../data/db'
 import { createRepos, type Repos } from '../data/repo'
 import { resolveCurrentList } from '../data/current'
 import { LOCAL } from '../data/keys'
+import { applyTheme, toThemePref } from '../features/settings/theme'
 
 export interface AppData {
   db: Db
@@ -30,6 +31,7 @@ export function bootstrapData(): Promise<AppData> {
     const repos = createRepos(db)
     await resolveCurrentList(repos)
     setHapticsEnabled(await repos.local.get<boolean>(LOCAL.haptics, true))
+    applyTheme(toThemePref(await repos.local.get<string>(LOCAL.theme, 'system')))
     return { db, repos }
   })()
   // A failed boot may be retried by the next call.
