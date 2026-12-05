@@ -45,3 +45,15 @@ export function dueLabel(dueAt: number, now: number = Date.now()): string {
   const when = diff === 0 ? 'TODAY' : diff === 1 ? 'TOMORROW' : DAYS[d.getDay()]
   return `DUE ${when} ${d.getHours()}:${two(d.getMinutes())}`
 }
+
+const UNIT_WORDS: Record<string, [string, string]> = {
+  g: ['gram', 'grams'], kg: ['kilogram', 'kilograms'], l: ['litre', 'litres'], ml: ['millilitre', 'millilitres'], oz: ['ounce', 'ounces'], lb: ['pound', 'pounds'],
+}
+
+/** "1 kilogram", "400 grams", "8 pieces" (a count has no unit), "" for no amount. */
+export function spokenAmount(qty: number | null, unit: string | null): string {
+  if (qty == null) return unit ?? ''
+  if (!unit) return `${qty} ${qty === 1 ? 'piece' : 'pieces'}`
+  const w = UNIT_WORDS[unit]
+  return `${qty} ${w ? (qty === 1 ? w[0] : w[1]) : unit}`
+}

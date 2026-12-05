@@ -121,6 +121,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
       {header}
       <ScrollView
         style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={ctl.shared ? <RefreshControl refreshing={false} onRefresh={() => void ctl.refresh()} /> : undefined}
@@ -184,10 +185,7 @@ function EmptyBlock({ ctl, onStaples }: { ctl: ListController; onStaples: () => 
   if (firstRun) {
     return (
       <View style={{ paddingTop: 12 }}>
-        <Body style={{ maxWidth: 320 }}>Write the whole week in one go. Paste a list, separate with commas, or dictate.</Body>
-        <Body size="secondary" tone="ink2" style={{ marginTop: 20, maxWidth: 320 }}>
-          Pantri sorts by aisle, and learns the order of your store as you shop. Nothing to set up.
-        </Body>
+        <Body style={{ maxWidth: 320 }}>Write the whole week in one go: paste a list, separate with commas, or dictate. Pantri sorts it by aisle.</Body>
       </View>
     )
   }

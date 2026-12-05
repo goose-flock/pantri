@@ -167,6 +167,9 @@ export function ListsSheet() {
                   onBlur={() => void rename(r.list.id)}
                   returnKeyType="done"
                   selectTextOnFocus
+                  selectionColor={palette.ink3}
+                  cursorColor={palette.ink}
+                  selectionHandleColor={palette.ink}
                   style={{ flex: 1, fontFamily: fontFamily.wordMedium, fontSize: 17, color: palette.ink, minHeight: 44, borderBottomWidth: 1, borderBottomColor: palette.hair }}
                 />
               ) : (

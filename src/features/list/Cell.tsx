@@ -6,7 +6,7 @@ import { Body, Egg, Label, useTheme } from '@goose/ui-native'
 import { tabularNums } from '@goose/tokens'
 import type { Item } from '../../data/types'
 import type { BlockRow, RowState } from './blocks'
-import { amountText, displayName, forText } from './format'
+import { amountText, displayName, forText, spokenAmount } from './format'
 import { SwipeRow } from './SwipeRow'
 
 export interface RowHandlers {
@@ -19,12 +19,10 @@ export interface RowHandlers {
 /** The "for <title>" line may wrap to two lines; the title's date must never be cut off. */
 export const FOR_LINES = 2
 
-const UNIT_WORDS: Record<string, string> = { g: 'grams', kg: 'kilograms', l: 'litres', ml: 'millilitres', oz: 'ounces', lb: 'pounds' }
-
 /** "Spinach, 400 grams, Produce, not ticked": one element for TalkBack. */
 export function spokenRow(row: BlockRow, aisle: string, by: string | null): string {
   const { item, state } = row
-  const amount = item.qty != null ? `${item.qty} ${item.unit ? (UNIT_WORDS[item.unit] ?? item.unit) : ''}`.trim() : ''
+  const amount = spokenAmount(item.qty, item.unit)
   const status = state === 'done' ? 'ticked' : state === 'missing' ? 'not here' : 'not ticked'
   return [displayName(item.name), amount, forText(item.sourceTitle), aisle, status, by ? `${row.state === 'done' ? 'ticked' : 'added'} by ${by}` : ''].filter(Boolean).join(', ')
 }
@@ -96,8 +94,9 @@ export function SlipCell({ row, aisle, shared, me, last, handlers }: { row: Bloc
             ) : null}
             {by ? <Label tone="ink3">{`  · ${by}`}</Label> : null}
           </Text>
-          {state === 'missing' ? <Label tone="ink3">Not here</Label> : forLine ? <Body size="secondary" tone="ink3" numberOfLines={FOR_LINES}>{forLine}</Body> : null}
+          {forLine ? <Body size="secondary" tone="ink3" numberOfLines={FOR_LINES}>{forLine}</Body> : null}
         </View>
+        {state === 'missing' ? <Label tone="ink3" style={{ marginLeft: 8 }}>Not here</Label> : null}
       </Pressable>
     </SwipeRow>
   )

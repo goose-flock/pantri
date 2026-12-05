@@ -96,6 +96,9 @@ export function Field({
       onChangeText={onChangeText}
       placeholder={placeholder}
       placeholderTextColor={palette.ink3}
+      selectionColor={palette.ink3}
+      cursorColor={palette.ink}
+      selectionHandleColor={palette.ink}
       accessibilityLabel={accessibilityLabel}
       autoCorrect={false}
       style={{

@@ -233,7 +233,9 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
         accessibilityLabel="Your list"
         placeholder="Milk 2 l, eggs x12, bread"
         placeholderTextColor={palette.ink3}
-        selectionColor={accentText}
+        selectionColor={palette.ink3}
+        cursorColor={palette.ink}
+        selectionHandleColor={palette.ink}
         onChangeText={(t) => {
           setText(t)
           setFailed(false)

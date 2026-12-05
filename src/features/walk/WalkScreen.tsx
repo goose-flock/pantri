@@ -173,7 +173,7 @@ function WalkBody({ ctl }: { ctl: ListController }) {
     kids.push(
       <View key={`later-${l.aisle}`} style={{ ...(topLine ? { borderTopWidth: 1, borderTopColor: palette.hair2 } : null), marginTop: 8, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Label tone="ink3">{`${pad(l.position)} of ${pad(wv.total)} · ${l.open}`}</Label>
+          <Label tone="ink3">{`${pad(l.position)} of ${pad(wv.total)} · ${l.open} to get`}</Label>
           <Body tone="ink3" numberOfLines={1} style={{ marginTop: 4 }}>{displayName(l.names.join(', ').toLowerCase())}</Body>
         </View>
         <LabelButton label="Jump" tone="ink" accessibilityLabel={`Jump to ${l.label}`} onPress={() => ctl.jump(l.aisle)} />
