@@ -6,6 +6,7 @@ import { type Ctx, type RepoOptions, makeCtx, newId, upsert } from './base'
 import { num, patchRow, text } from './util'
 import type { Stock } from '../types'
 import { categorise } from '../../domain/categorise'
+import { isDay } from '../../domain/pantry'
 import { parseUnit } from '../../domain/units'
 import { STOCK_STATUSES, stockKey, type StockLine, type StockStatus } from '../../domain/stockPlan'
 import { createOverrideRepo } from './override'
@@ -31,7 +32,6 @@ const toStock = (r: Record<string, unknown>): Stock => ({
   updatedAt: Number(r.updated_at),
 })
 
-const isDay = (s: string | null | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
 
 export function createStockRepo(db: Db, opts?: RepoOptions) {
   const ctx: Ctx = makeCtx(db, opts)

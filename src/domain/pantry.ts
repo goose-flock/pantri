@@ -55,7 +55,8 @@ export function isDay(s: string | null | undefined): s is string {
   const m = DAY.exec(s)
   if (!m) return false
   const t = utc(s)
-  return !Number.isNaN(t) && new Date(t).getUTCDate() === +m[3]
+  // the date must come back as typed: month 13 or day 31 of a short month would roll over into the next one
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s
 }
 
 export function addDays(day: string, n: number): string {
@@ -94,9 +95,14 @@ export function parseDay(raw: string, today: string): string | null {
   if (y != null && y < 100) y += 2000
   const make = (yy: number) => `${yy}-${two(m)}-${two(d)}`
   if (y != null) return isDay(make(y)) ? make(y) : null
-  const here = make(ty)
-  if (!isDay(here)) return null
-  return here >= addDays(today, -30) ? here : isDay(make(ty + 1)) ? make(ty + 1) : null
+  // the first year, from last year on, that puts the day no earlier than 30 days ago (early January: "30 Dec" was
+  // last month; 29 Feb waits for the next leap year)
+  const from = addDays(today, -30)
+  for (let yy = ty - 1; yy <= ty + 8; yy++) {
+    const c = make(yy)
+    if (isDay(c) && c >= from) return c
+  }
+  return null
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────

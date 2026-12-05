@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Stock } from '../data/types'
-import { addDays, buildPantry, daysLeft, parseDay, placeOf, planReminders, reminderLine, toReminderPrefs, type ReminderPrefs } from './pantry'
+import { addDays, buildPantry, daysLeft, isDay, parseDay, placeOf, planReminders, reminderLine, toReminderPrefs, type ReminderPrefs } from './pantry'
 
 const TODAY = '2026-12-05'
 let n = 0
@@ -29,6 +29,21 @@ describe('days', () => {
     expect(parseDay('31 Feb', TODAY)).toBeNull()
     expect(parseDay('soon', TODAY)).toBeNull()
     expect(parseDay('', TODAY)).toBeNull()
+  })
+  it('refuses a month or day that would roll over into the next one', () => {
+    expect(isDay('2026-13-01')).toBe(false)
+    expect(isDay('2026-00-05')).toBe(false)
+    expect(isDay('2026-02-30')).toBe(false)
+    expect(isDay('2028-02-29')).toBe(true)
+    expect(parseDay('1/13', TODAY)).toBeNull()
+    expect(parseDay('2026-13-01', TODAY)).toBeNull()
+    expect(parseDay('0 Dec', TODAY)).toBeNull()
+  })
+  it('a day from the last 30 days is the one just gone, also across New Year', () => {
+    expect(parseDay('30 Dec', '2027-01-02')).toBe('2026-12-30')
+    expect(parseDay('1 Dec', '2027-01-02')).toBe('2027-12-01')
+    expect(parseDay('5 Jan', '2027-01-02')).toBe('2027-01-05')
+    expect(parseDay('29 Feb', '2027-03-05')).toBe('2028-02-29')
   })
 })
 
