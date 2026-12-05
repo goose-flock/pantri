@@ -2,7 +2,8 @@
 
 Pantri is the groceries and pantry app of The Goose Flock, for Android. Write the list in one go, walk the shop one
 aisle at a time, and share a list with another phone by a six-character code. It runs on the phone, works offline and
-is free. Pantry stock (what you have, what to use soon, what you need) is in the data layer but has no screen yet.
+is free. The pantry screen shows what to use soon, what is running low and what you have, with an optional reminder before
+things go off.
 
 ## Status
 
@@ -46,7 +47,8 @@ More in `docs/`: [data layer](docs/README-data.md), [data model](docs/data-model
 ## Privacy
 
 Your lists, stores and settings stay on the phone, in a local database. The app has no account, no analytics and asks
-for no Android permissions beyond network access and vibration (for haptic feedback).
+for no Android permissions beyond network access and vibration (for haptic feedback). The optional use-soon reminder asks
+for permission to show notifications, only when you turn it on; reminders are scheduled on the phone and nothing is sent.
 
 The one thing that leaves the phone is a list you choose to share. Sharing sends the list's name and due time, and each item as stored (name, amount, aisle, note, price, the recipe it
 came from, its tick, and the name you set in Settings), and a random id this phone made for itself to

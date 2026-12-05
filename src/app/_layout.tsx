@@ -12,6 +12,8 @@ import { paper } from '@goose/tokens'
 import { FlockInbox } from '../features/flock/FlockInbox'
 import { useIncomingText } from '../features/incoming/useIncomingText'
 import { setPendingText } from '../features/write/pending'
+import { refreshReminders } from '../features/pantry/reminders'
+import { showRemindersInApp } from '../lib/reminders'
 import { DataProvider, bootstrapData, type AppData } from './_db'
 
 // A link straight into the writing view (pantri://write, the share target) still has the List underneath, so Back goes somewhere.
@@ -56,6 +58,13 @@ export default function Layout() {
     setAttempt((n) => n + 1)
   }, [])
 
+  // Pantry reminders are re-planned each time the app opens, so they follow what the phone has now.
+  useEffect(() => {
+    if (!data) return
+    showRemindersInApp()
+    void refreshReminders(data.repos)
+  }, [data])
+
   // Fonts failing is survivable (system fonts); the database failing is not.
   const ready = (fontsLoaded || fontError !== null) && (data !== null || bootError !== null)
   useEffect(() => {
@@ -91,6 +100,8 @@ export default function Layout() {
               <Stack.Screen name="lists" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
               <Stack.Screen name="item/[id]" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
               <Stack.Screen name="item-edit/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="pantry" />
+              <Stack.Screen name="stock/[id]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="finish/[listId]" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
               <Stack.Screen name="write/[listId]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="join" options={{ presentation: 'modal' }} />

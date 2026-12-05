@@ -65,6 +65,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           {showSlab ? <LabelButton label="Add" tone="ink" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} /> : null}
+          <LabelButton label="Pantry" tone="ink2" onPress={() => router.push('/pantry')} />
           <LabelButton label="More" tone="ink3" onPress={() => setMore(true)} />
         </View>
       </View>
