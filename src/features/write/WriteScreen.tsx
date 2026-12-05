@@ -12,9 +12,11 @@ import { LOCAL } from '../../data/keys'
 import type { CombineMode } from '../../data/repo/item'
 import type { Item } from '../../data/types'
 import { canonicalKey } from '../../domain/text'
+import { currentEntry, suggestNames } from '../../domain/suggest'
+import type { Trip } from '../../data/types'
 import { bulkAdd, listView } from '../../service/kitchen'
 import { notifyListChanged } from '../../share'
-import { CapsSegmented, Hair, LabelButton } from '../list/ui'
+import { CapsPill, CapsSegmented, Hair, LabelButton } from '../list/ui'
 import { useKeyboardInset } from '../list/useKeyboardInset'
 import { setNotice } from '../list/notice'
 import { noteAction } from '../walk/foreground'
@@ -54,6 +56,7 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
   const [choices, setChoices] = useState<Record<string, CombineMode>>({})
   const [keyboard, setKeyboard] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [trips, setTrips] = useState<Trip[]>([])
   const busy = useRef(false)
 
   // load the list, its draft, and any text that came in through the share target
@@ -67,9 +70,11 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
       const store = l.storeId ? await repos.stores.get(l.storeId) : null
       const items = await repos.items.forList(l.id)
       const name = await repos.local.get<string | null>(LOCAL.deviceName, null)
+      const past = await repos.trips.forList(l.id, 20)
       const incoming = takePendingText()
       const draft = await repos.local.get<string>(LOCAL.draft(l.id), '')
       if (!live) return
+      setTrips(past)
       setLoaded({
         listId: l.id,
         listName: l.name,
@@ -128,6 +133,16 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
     [choices],
   )
   const preview = useMemo(() => (loaded ? previewEntries(typed, ctxFor(loaded)) : null), [loaded, typed, ctxFor])
+
+  const entry = currentEntry(text)
+  const suggestions = useMemo(
+    () => (loaded ? suggestNames(entry.word, trips, loaded.open.map((i) => canonicalKey(i.name))) : []),
+    [loaded, trips, entry.word],
+  )
+  const pick = (name: string) => {
+    const sep = entry.head && !/\s$/.test(entry.head) ? ' ' : ''
+    setText(`${entry.head}${sep}${name}, `)
+  }
 
   const cancel = () => {
     if (listId) void (text.trim() ? repos.local.set(LOCAL.draft(listId), text) : repos.local.remove(LOCAL.draft(listId)))
@@ -210,6 +225,13 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
               </Text>
             ))}
       </TextInput>
+      {suggestions.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+          {suggestions.map((n) => (
+            <CapsPill key={n} label={n} accessibilityLabel={`Add ${n}`} onPress={() => pick(n)} />
+          ))}
+        </ScrollView>
+      ) : null}
       {preview.entries > 0 || preview.lines > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, paddingTop: 6, paddingBottom: 12 }}>
           <Label tone="ink">{`${preview.lines} ${preview.lines === 1 ? 'line' : 'lines'} · ${preview.entries} ${preview.entries === 1 ? 'item' : 'items'}`}</Label>
