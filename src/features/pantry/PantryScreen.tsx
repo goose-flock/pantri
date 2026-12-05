@@ -66,7 +66,7 @@ export function PantryScreen() {
       void load().then(() => {
         if (!live) return
         const n: Notice | null = takeNotice()
-        if (n) show(n.text, n.undo)
+        if (n) show(n.text, n.undo ? async () => { await n.undo?.(); await load() } : undefined)
       })
       return () => {
         live = false
@@ -192,7 +192,7 @@ export function PantryScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: !!open[g.place] }}
-                    accessibilityLabel={`${g.label}, ${g.items.length} items`}
+                    accessibilityLabel={`${g.label}, ${g.items.length === 1 ? "1 item" : `${g.items.length} items`}`}
                     onPress={() => setOpen((o) => ({ ...o, [g.place]: !o[g.place] }))}
                     style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: palette.hair2, backgroundColor: pressed ? palette.hair2 : 'transparent' })}
                   >
