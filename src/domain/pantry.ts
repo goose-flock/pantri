@@ -69,7 +69,8 @@ export function daysLeft(day: string, today: string): number {
 
 /**
  * A best-before date as a person types it: "2026-12-06", "6 Dec", "6 dec 2027", "6/12", "6.12.2027" (day first).
- * No year means the next time that day comes round. null when it is not a date.
+ * No year means the next time that day comes round, except a day in the last 30 days: that is food already past
+ * its date ("4 Dec" typed on the 5th is yesterday, not next year). null when it is not a date.
  */
 export function parseDay(raw: string, today: string): string | null {
   const t = raw.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -95,7 +96,7 @@ export function parseDay(raw: string, today: string): string | null {
   if (y != null) return isDay(make(y)) ? make(y) : null
   const here = make(ty)
   if (!isDay(here)) return null
-  return here >= today ? here : isDay(make(ty + 1)) ? make(ty + 1) : null
+  return here >= addDays(today, -30) ? here : isDay(make(ty + 1)) ? make(ty + 1) : null
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────
