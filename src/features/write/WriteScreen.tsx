@@ -10,11 +10,12 @@ import { useRepos } from '../../app/_db'
 import { resolveCurrentList } from '../../data/current'
 import { LOCAL } from '../../data/keys'
 import type { CombineMode } from '../../data/repo/item'
-import type { Item } from '../../data/types'
+import type { Item, Trip } from '../../data/types'
 import { canonicalKey } from '../../domain/text'
+import { currentEntry, suggestNames } from '../../domain/suggest'
 import { bulkAdd, listView } from '../../service/kitchen'
 import { notifyListChanged } from '../../share'
-import { CapsSegmented, Hair, LabelButton } from '../list/ui'
+import { CapsPill, CapsSegmented, Hair, LabelButton } from '../list/ui'
 import { useKeyboardInset } from '../list/useKeyboardInset'
 import { setNotice } from '../list/notice'
 import { noteAction } from '../walk/foreground'
@@ -22,6 +23,7 @@ import { onPendingText, takePendingText } from './pending'
 import { previewEntries, SHARED_LIST_LIMIT, type PreviewContext } from './preview'
 import { isCompound } from '../../domain/compounds'
 import { separatorSegments } from './separators'
+import { aisleLabel } from '../list/format'
 
 const PREVIEW_DELAY_MS = 150
 const DRAFT_DELAY_MS = 400
@@ -54,6 +56,7 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
   const [choices, setChoices] = useState<Record<string, CombineMode>>({})
   const [keyboard, setKeyboard] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [trips, setTrips] = useState<Trip[]>([])
   const busy = useRef(false)
 
   // load the list, its draft, and any text that came in through the share target
@@ -67,9 +70,11 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
       const store = l.storeId ? await repos.stores.get(l.storeId) : null
       const items = await repos.items.forList(l.id)
       const name = await repos.local.get<string | null>(LOCAL.deviceName, null)
+      const past = await repos.trips.forList(l.id, 20)
       const incoming = takePendingText()
       const draft = await repos.local.get<string>(LOCAL.draft(l.id), '')
       if (!live) return
+      setTrips(past)
       setLoaded({
         listId: l.id,
         listName: l.name,
@@ -129,6 +134,27 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
   )
   const preview = useMemo(() => (loaded ? previewEntries(typed, ctxFor(loaded)) : null), [loaded, typed, ctxFor])
 
+  const entry = currentEntry(text)
+  const suggestions = useMemo(
+    () => (loaded ? suggestNames(entry.word, trips, loaded.open.map((i) => canonicalKey(i.name))) : []),
+    [loaded, trips, entry.word],
+  )
+  const pick = (name: string) => {
+    const sep = entry.head && !/\s$/.test(entry.head) ? ' ' : ''
+    setText(`${entry.head}${sep}${name}, `)
+  }
+
+  // the guess was Other: the shopper names the aisle, and Pantri remembers it for this name
+  const setAisleFor = async (name: string, aisle: string) => {
+    try {
+      await repos.overrides.set(name, aisle)
+      const overrides = await repos.overrides.map()
+      setLoaded((l) => (l ? { ...l, overrides } : l))
+    } catch {
+      setFailed(true)
+    }
+  }
+
   const cancel = () => {
     if (listId) void (text.trim() ? repos.local.set(LOCAL.draft(listId), text) : repos.local.remove(LOCAL.draft(listId)))
     router.back()
@@ -141,11 +167,24 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
       // the preview of exactly what is in the field now, so the indices match what bulkAdd parses
       const p = previewEntries(text, ctxFor(loaded))
       if (!p.slab || p.refused) return
-      await bulkAdd(repos, loaded.listId, text, { combine: p.combine, skip: p.skip, addedBy: loaded.deviceName })
+      const before = new Map((await repos.items.forList(loaded.listId)).map((i) => [i.id, i]))
+      const res = await bulkAdd(repos, loaded.listId, text, { combine: p.combine, skip: p.skip, addedBy: loaded.deviceName })
       await repos.local.remove(LOCAL.draft(loaded.listId))
       noteAction()
       notifyListChanged(loaded.listId)
-      setNotice({ text: p.toast ?? 'Added' })
+      const listId = loaded.listId
+      setNotice({
+        text: p.toast ?? 'Added',
+        // new lines go away again; a line that grew goes back to the amount it had
+        undo: async () => {
+          for (const it of res.added) {
+            const was = before.get(it.id)
+            if (was) await repos.items.update(it.id, { qty: was.qty, unit: was.unit, note: was.note })
+            else await repos.items.remove(it.id)
+          }
+          notifyListChanged(listId)
+        },
+      })
       router.back()
     } catch {
       setFailed(true)
@@ -194,7 +233,9 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
         accessibilityLabel="Your list"
         placeholder="Milk 2 l, eggs x12, bread"
         placeholderTextColor={palette.ink3}
-        selectionColor={accentText}
+        selectionColor={palette.ink3}
+        cursorColor={palette.ink}
+        selectionHandleColor={palette.ink}
         onChangeText={(t) => {
           setText(t)
           setFailed(false)
@@ -210,6 +251,13 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
               </Text>
             ))}
       </TextInput>
+      {suggestions.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+          {suggestions.map((n) => (
+            <CapsPill key={n} label={n} accessibilityLabel={`Add ${n}`} onPress={() => pick(n)} />
+          ))}
+        </ScrollView>
+      ) : null}
       {preview.entries > 0 || preview.lines > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, paddingTop: 6, paddingBottom: 12 }}>
           <Label tone="ink">{`${preview.lines} ${preview.lines === 1 ? 'line' : 'lines'} · ${preview.entries} ${preview.entries === 1 ? 'item' : 'items'}`}</Label>
@@ -219,7 +267,14 @@ export function WriteScreen({ listIdParam }: { listIdParam: string }) {
       <Hair strong style={{ marginHorizontal: -20 }} />
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
         {preview.groups.map((g) => (
-          <PreviewGroupView key={g.aisle} group={g} choices={choices} setChoice={(k, v) => setChoices((c) => ({ ...c, [k]: v }))} />
+          <PreviewGroupView
+            key={g.aisle}
+            group={g}
+            choices={choices}
+            setChoice={(k, v) => setChoices((c) => ({ ...c, [k]: v }))}
+            aisles={loaded.aisleOrder.filter((a) => a !== 'other').map((a) => ({ aisle: a, label: aisleLabel(a, loaded.labels) }))}
+            onAisle={(name, aisle) => void setAisleFor(name, aisle)}
+          />
         ))}
         {preview.skipped.length > 0 ? (
           <Body size="secondary" tone="warn" style={{ paddingTop: 12 }}>
@@ -235,12 +290,17 @@ function PreviewGroupView({
   group,
   choices,
   setChoice,
+  aisles,
+  onAisle,
 }: {
   group: ReturnType<typeof previewEntries>['groups'][number]
   choices: Record<string, CombineMode>
   setChoice: (key: string, v: CombineMode) => void
+  aisles: Array<{ aisle: string; label: string }>
+  onAisle: (name: string, aisle: string) => void
 }) {
   const { palette } = useTheme()
+  const [picking, setPicking] = useState<string | null>(null)
   return (
     <View style={{ flexDirection: 'row', paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: palette.hair2 }}>
       <View style={{ width: 118, paddingTop: 5, paddingRight: 8 }}>
@@ -259,6 +319,22 @@ function PreviewGroupView({
                 </Text>
                 {!inline && e.amount ? <Body tone="ink2">{e.amount}</Body> : null}
               </View>
+              {group.aisle === 'other' && e.status === 'new' ? (
+                <LabelButton
+                  label={picking === key ? 'Close' : 'Choose aisle'}
+                  tone="ink3"
+                  align="left"
+                  accessibilityLabel={`Choose an aisle for ${e.name}`}
+                  onPress={() => setPicking((k) => (k === key ? null : key))}
+                />
+              ) : null}
+              {picking === key ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+                  {aisles.map((a) => (
+                    <CapsPill key={a.aisle} label={a.label} onPress={() => { setPicking(null); onAisle(e.name, a.aisle) }} />
+                  ))}
+                </View>
+              ) : null}
               {e.onList ? (
                 <Label tone="ink2" style={{ marginTop: 4 }}>{`Already on the list${e.onList.amount ? ` · ${e.onList.amount}` : ''}`}</Label>
               ) : null}

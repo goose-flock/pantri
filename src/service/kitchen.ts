@@ -7,7 +7,7 @@
  */
 import type { Repos } from '../data/repo'
 import type { CombineMode } from '../data/repo/item'
-import type { Item, ItemDraft } from '../data/types'
+import type { Item, ItemDraft, Stock } from '../data/types'
 import { parseBulk } from '../domain/parse'
 import { groupByAisle } from '../domain/categories'
 import { toCsv, toText, type ExportItem, type ExportOptions, type TextOptions } from '../domain/export'
@@ -88,16 +88,25 @@ export async function needsToList(repos: Repos, listId: string): Promise<Item[]>
   })
 }
 
+/** What a stock row looked like before a shop changed it; `prev` null = the shop created it. */
+export interface StockBefore {
+  id: string
+  prev: { status: Stock['status']; qty: number | null; unit: string | null; aisle: string; bestBefore: string | null } | null
+}
+
 export interface TripResult {
   stocked: number
   cleared: number
   removedUnavailable: number
+  /** what to put back to take the stock changes back */
+  stockBefore: StockBefore[]
 }
 
 /**
  * Finish a shopping trip: ticked items become "have" in stock (amounts added; not with `stock: false`),
  * then ticked items are cleared from the list. Items marked "not here" stay
- * (default) or are removed. Nothing is stocked for lines that were not ticked.
+ * (default) or are removed. Nothing is stocked for lines that were not ticked. A row that was "need" starts again:
+ * its old best-before date belonged to what ran out.
  */
 export async function finishTrip(
   repos: Repos,
@@ -107,7 +116,6 @@ export async function finishTrip(
   return repos.db.transaction(async () => {
     const items = await repos.items.forList(listId)
     const bought = items.filter((i) => i.checked)
-    // `stock: false`: stock has no screen yet, so nothing is written to it.
     const ups =
       o.stock === false
         ? []
@@ -115,12 +123,24 @@ export async function finishTrip(
             bought.map((i) => ({ name: i.name, qty: i.qty, unit: i.unit, aisle: i.aisle })),
             await repos.stock.lines(),
           )
-    for (const u of ups) await repos.stock.upsertByName({ name: u.name, status: 'have', qty: u.qty, unit: u.unit, aisle: u.aisle })
+    const prior = new Map((await repos.stock.all()).map((s) => [s.id, s]))
+    const stockBefore: StockBefore[] = []
+    for (const u of ups) {
+      const was = u.id ? prior.get(u.id) : undefined
+      const row = await repos.stock.upsertByName({
+        name: u.name, status: 'have', qty: u.qty, unit: u.unit, aisle: u.aisle,
+        ...(was?.status === 'need' ? { bestBefore: null } : {}),
+      })
+      stockBefore.push({
+        id: row.id,
+        prev: was ? { status: was.status, qty: was.qty, unit: was.unit, aisle: was.aisle, bestBefore: was.bestBefore } : null,
+      })
+    }
     let cleared = 0
     if (o.clearChecked !== false) cleared = await repos.items.clearChecked(listId)
     let removedUnavailable = 0
     if (o.unavailable === 'remove') for (const i of items.filter((x) => x.unavailable)) if (await repos.items.remove(i.id)) removedUnavailable++
-    return { stocked: ups.length, cleared, removedUnavailable }
+    return { stocked: ups.length, cleared, removedUnavailable, stockBefore }
   })
 }
 

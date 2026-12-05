@@ -29,6 +29,8 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
   const [more, setMore] = useState(false)
   const [stores, setStores] = useState(false)
   const [staples, setStaples] = useState(false)
+  // a sheet opening over a pressed pill swallows the release: a new key clears the grey box
+  const [pillKey, setPillKey] = useState(0)
   const empty = ctl.total === 0
   const showSlab = ctl.ticked > 0
   const allTicked = ctl.open === 0 && ctl.ticked > 0
@@ -50,24 +52,32 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
 
   const header = (
     <View>
-      <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* Wraps instead of shrinking: with Add shown (something ticked) the three buttons can leave too little room, and the name
+          must stay whole, so the buttons drop under it rather than cutting it to "SHOPPING LI…". */}
+      <View style={{ minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${list.name}. Your lists`}
           onPress={() => router.push('/lists')}
-          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, maxWidth: '100%' }}
         >
           <Mark size={16} />
           <Label tone="ink" numberOfLines={1} style={{ flexShrink: 1 }}>{list.name}</Label>
+          <ChevronDown size={14} color={palette.ink3} />
         </Pressable>
-        <LabelButton label="More" tone="ink3" onPress={() => setMore(true)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
+          {showSlab ? <LabelButton label="Add" tone="ink" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} /> : null}
+          <LabelButton label="Pantry" tone="ink2" onPress={() => router.push('/pantry')} />
+          <LabelButton label="More" tone="ink3" onPress={() => setMore(true)} />
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: 4, paddingBottom: 12, minHeight: slipEmpty ? 0 : 60 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: 12, rowGap: 8, paddingTop: 4, paddingBottom: 12, minHeight: slipEmpty ? 0 : 60 }}>
         <Figure value={String(ctl.open)} unit="To get" size={empty ? 'current' : 'row'} />
         {slipEmpty ? null : (
           <CapsPill
             label={list.storeId ? (ctl.storeName ?? 'Store') : 'Pick a store'}
             accessibilityLabel={list.storeId ? `Store, ${ctl.storeName ?? ''}. Change` : 'Pick a store'}
+            key={pillKey}
             onPress={() => setStores(true)}
             trailing={<ChevronDown size={16} color={palette.ink} />}
             style={{ marginBottom: 4 }}
@@ -99,7 +109,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
       footer={
         <View>
           <ActionBar bar={bar} onClear={ctl.clearBar} />
-          <AddBar empty={empty} withSlab={showSlab} onPress={() => router.push(`/write/${list.id}`)} />
+          {showSlab ? null : <AddBar empty={empty} onPress={() => router.push(`/write/${list.id}`)} />}
           {showSlab ? (
             <Slab
               label="Finish shop"
@@ -114,6 +124,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
       {header}
       <ScrollView
         style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={ctl.shared ? <RefreshControl refreshing={false} onRefresh={() => void ctl.refresh()} /> : undefined}
@@ -122,6 +133,11 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
           <EmptyBlock ctl={ctl} onStaples={() => setStaples(true)} />
         ) : (
           <>
+            {!ctl.hints.slip ? (
+              <Body size="secondary" tone="ink3" style={{ paddingBottom: 12 }}>
+                Tap to tick. Hold an item to edit or move it. Tap the list name for your lists.
+              </Body>
+            ) : null}
             {rows.map((r, i) =>
               r.kind === 'header' ? (
                 <View
@@ -140,11 +156,6 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
                 </View>
               ),
             )}
-            {!ctl.hints.slip ? (
-              <Body size="secondary" tone="ink3" style={{ marginTop: 16 }}>
-                Tap to tick. Swipe left for Not here. Hold to fix the aisle.
-              </Body>
-            ) : null}
           </>
         )}
       </ScrollView>
@@ -154,6 +165,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
         visible={stores}
         onClose={() => {
           setStores(false)
+          setPillKey((k) => k + 1)
           void ctl.refresh()
         }}
       />
@@ -176,10 +188,7 @@ function EmptyBlock({ ctl, onStaples }: { ctl: ListController; onStaples: () => 
   if (firstRun) {
     return (
       <View style={{ paddingTop: 12 }}>
-        <Body style={{ maxWidth: 320 }}>Write the whole week in one go. Paste a list, separate with commas, or dictate.</Body>
-        <Body size="secondary" tone="ink2" style={{ marginTop: 20, maxWidth: 320 }}>
-          Pantri sorts by aisle, and learns the order of your store as you shop. Nothing to set up.
-        </Body>
+        <Body style={{ maxWidth: 320 }}>Write the whole week in one go: paste a list, separate with commas, or dictate. Pantri sorts it by aisle.</Body>
       </View>
     )
   }

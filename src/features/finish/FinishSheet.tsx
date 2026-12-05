@@ -6,12 +6,13 @@ import { View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Body, Figure, Label, Sheet, Slab, ThemeProvider } from '@goose/ui-native'
-import { CapsSegmented } from '../list/ui'
+import { CapsSegmented, LabelButton } from '../list/ui'
 import { useRepos } from '../../app/_db'
 import { LOCAL } from '../../data/keys'
 import { finishShop, undoFinish } from '../../service/trip'
 import { listView } from '../../service/kitchen'
 import { notifyListChanged } from '../../share'
+import { refreshReminders } from '../pantry/reminders'
 import { walkOrderProposal } from '../done/proposal'
 import { setNotice } from '../list/notice'
 import { hasWalk, isExpired, type WalkState } from '../walk/session'
@@ -64,15 +65,17 @@ function Inner({ listId }: { listId: string }) {
       const name = (await repos.local.get<string | null>(LOCAL.deviceName, null)) || null
       const r = await finishShop(repos, listId, { unavailable: mode, walk, deviceName: name })
       notifyListChanged(listId)
+      void refreshReminders(repos)
       const proposal = await walkOrderProposal(repos, r.tripId)
       if (proposal) {
         router.replace(`/done/${listId}?trip=${r.tripId}`)
         return
       }
       setNotice({
-        text: `Shop finished · ${r.cleared} cleared`,
+        text: r.stocked > 0 ? `Shop finished · ${r.stocked} in your pantry` : `Shop finished · ${r.cleared} cleared`,
         undo: async () => {
           await undoFinish(repos, r.tripId)
+          void refreshReminders(repos)
           notifyListChanged(listId)
         },
       })
@@ -87,8 +90,13 @@ function Inner({ listId }: { listId: string }) {
     <Sheet visible onClose={close} scroll={false}>
       {counts ? (
         <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -8 }}>
+            <Label tone="ink3">Finish this shop?</Label>
+            <LabelButton label="Close" tone="ink" onPress={close} />
+          </View>
           <Figure value={String(counts.bought)} unit="Bought" size="row" />
           <Label tone="ink2" style={{ marginTop: 12 }}>{`${counts.still} still on the list`}</Label>
+          {counts.bought > 0 ? <Body size="secondary" tone="ink3" style={{ marginTop: 6 }}>{`Finishing clears the ${counts.bought} bought and puts them in your pantry. You can undo it right after.`}</Body> : null}
           {counts.notHere > 0 ? (
             <View style={{ marginTop: 20 }}>
               <Label tone="ink2" style={{ marginBottom: 10 }}>{`Not here · ${counts.notHere}`}</Label>
@@ -109,7 +117,7 @@ function Inner({ listId }: { listId: string }) {
               <Slab label="Finish shop" figure={{ value: `${counts.bought} bought` }} onPress={() => void finish()} />
             </View>
           ) : (
-            <Body tone="ink2" style={{ marginTop: 16 }}>Tick what is in the cart first.</Body>
+            <Body tone="ink2" style={{ marginTop: 16 }}>Tick what is in the cart first, then finish the shop.</Body>
           )}
         </>
       ) : null}

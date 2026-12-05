@@ -7,19 +7,19 @@ import { Pressable, View } from 'react-native'
 import Constants from 'expo-constants'
 import { router, useFocusEffect } from 'expo-router'
 import { getIcon, isIconSwitchingSupported } from '@goose/app-icons'
+import type { Look } from '@goose/tokens'
 import { Body, FlockAbout, Label, Screen, Switch, setHapticsEnabled, useTheme } from '@goose/ui-native'
-import { CapsPill } from '../list/ui'
+import { CapsPill, CapsSegmented } from '../list/ui'
 import { useRepos } from '../../app/_db'
-import { resolveCurrentList } from '../../data/current'
 import { LOCAL } from '../../data/keys'
-import type { List } from '../../data/types'
-import { shareFile, shareText } from '../../lib/shareOut'
-import { exportList } from '../../service/kitchen'
 import { leaveShare } from '../../share'
+import { refreshReminders } from '../pantry/reminders'
 import { iconLabel } from './iconSets'
 import { Field, Header, Hairline, ErrorLine, Note, goBack } from './parts'
 import { useLoad } from './useLoad'
-import { NAME_MAX, confirmMatches, deleteEverything, fileNameFor, saveDeviceName, DELETE_PHRASE } from './store'
+import { NAME_MAX, confirmMatches, deleteEverything, saveDeviceName, DELETE_PHRASE } from './store'
+import { LOOK_OPTIONS, loadLook, saveLook } from './look'
+import { applyLook } from './theme'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -63,7 +63,7 @@ interface Loaded {
   name: string
   haptics: boolean
   awake: boolean
-  list: List
+  look: Look
 }
 
 export function SettingsScreen() {
@@ -73,7 +73,7 @@ export function SettingsScreen() {
       name: await repos.local.get<string>(LOCAL.deviceName, ''),
       haptics: await repos.local.get<boolean>(LOCAL.haptics, true),
       awake: await repos.local.get<boolean>(LOCAL.keepAwake, true),
-      list: await resolveCurrentList(repos),
+      look: await loadLook(repos),
     }),
     [repos],
   )
@@ -93,8 +93,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const [name, setName] = useState(initial.name)
   const [haptics, setHaptics] = useState(initial.haptics)
   const [awake, setAwake] = useState(initial.awake)
-  const list = initial.list
-  const [message, setMessage] = useState<string | null>(null)
+  const [look, setLook] = useState<Look>(initial.look)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
@@ -117,17 +116,10 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     await repos.local.set(LOCAL.keepAwake, v)
   }
 
-  async function exportAs(kind: 'text' | 'csv') {
-    setMessage(null)
-    setError(null)
-    try {
-      const out = kind === 'text' ? await exportList(repos, list.id, 'text') : await exportList(repos, list.id, 'csv')
-      if (out === null) return setError("Couldn't find the list.")
-      const ok = kind === 'text' ? await shareText(out) : await shareFile(fileNameFor(list.name, 'csv'), out, 'text/csv')
-      if (!ok) setMessage('Nothing was shared.')
-    } catch {
-      setError("Couldn't export that. Try again.")
-    }
+  async function chooseLook(v: Look) {
+    setLook(v)
+    applyLook(v)
+    await saveLook(repos, v)
   }
 
   async function wipe() {
@@ -136,7 +128,10 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     setError(null)
     try {
       await deleteEverything(repos, (id) => leaveShare(repos, id))
+      await refreshReminders(repos) // the pantry is gone: so are its reminders
       setHapticsEnabled(true)
+      setLook('black')
+      applyLook('black') // the wipe took the Look setting with it
       setTyped('')
       setConfirming(false)
       router.dismissTo('/')
@@ -164,19 +159,10 @@ function SettingsForm({ initial }: { initial: Loaded }) {
         <Toggle label="Keep the screen on while shopping" value={awake} onChange={(v) => void toggleAwake(v)} />
       </Section>
 
-      {isIconSwitchingSupported ? (
-        <Section title="Appearance">
-          <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push('/app-icon' as never)} />
-        </Section>
-      ) : null}
-
-      <Section title="Export this list">
-        <Note>{list.name}</Note>
-        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-          <CapsPill label="Text" onPress={() => void exportAs('text')} />
-          <CapsPill label="CSV file" onPress={() => void exportAs('csv')} />
-        </View>
-        <Note tone="ink3">Text pastes back into Pantri as the same list.</Note>
+      <Section title="Look">
+        <CapsSegmented options={LOOK_OPTIONS} value={look} onChange={(v) => void chooseLook(v)} accessibilityLabel="Look" />
+        <Note>Walk mode stays black whatever you pick.</Note>
+        {isIconSwitchingSupported ? <LinkRow title="App icon" value={iconLabel(icon)} onPress={() => router.push('/app-icon' as never)} /> : null}
       </Section>
 
       <Section title="Delete everything on this phone">
@@ -203,17 +189,16 @@ function SettingsForm({ initial }: { initial: Loaded }) {
 
       <Section title="Your data">
         <Body size="secondary" tone="ink2">
-          Pantri keeps your lists on this phone. A shared list also passes through our server (pantri-api, on Cloudflare) while it is shared, in plain text with the names you chose, and is deleted there when the last phone leaves or after 30 days without use.
+          Pantri keeps your lists on this phone. A shared list also passes through our server while it is shared, in plain text with the names you chose, and is deleted there when the last phone leaves or after 30 days without use.
         </Body>
         <Body size="secondary" tone="ink3">Archivo, by Omnibus-Type, under the SIL Open Font License. Built with open-source software: Expo, React Native and others.</Body>
       </Section>
 
-      {message ? <Note style={{ marginTop: 16 }}>{message}</Note> : null}
       {error ? <ErrorLine style={{ marginTop: 16 }}>{error}</ErrorLine> : null}
       <View style={{ marginTop: 28 }}>
         <Hairline />
         <View style={{ marginTop: 16 }}>
-          <FlockAbout app="pantri" version={version} />
+          <FlockAbout app="pantri" version={version} hasAccount={false} />
         </View>
       </View>
       <View style={{ height: 32 }} />

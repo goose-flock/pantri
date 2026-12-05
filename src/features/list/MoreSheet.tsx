@@ -40,7 +40,7 @@ export function MoreSheet({ visible, onClose, listId, repos }: { visible: boolea
     { label: 'Staples', onPress: () => go('/staples') },
     { label: 'Stores', onPress: () => go('/stores') },
     { label: 'Join a shared list', onPress: () => go('/join') },
-    { label: 'Export', onPress: () => setExporting((e) => !e) },
+    { label: 'Export this list', onPress: () => setExporting((e) => !e) },
     { label: 'Settings', onPress: () => go('/settings') },
   ]
   return (
@@ -56,10 +56,13 @@ export function MoreSheet({ visible, onClose, listId, repos }: { visible: boolea
           >
             <Body strong>{r.label}</Body>
           </Pressable>
-          {r.label === 'Export' && exporting ? (
-            <View style={{ flexDirection: 'row', gap: 10, paddingBottom: 14, minHeight: target.min }}>
-              <CapsPill label="Text" onPress={() => void doText()} />
-              <CapsPill label="CSV file" onPress={() => void doCsv()} />
+          {r.label === 'Export this list' && exporting ? (
+            <View style={{ paddingBottom: 14, gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 10, minHeight: target.min }}>
+                <CapsPill label="Text" onPress={() => void doText()} />
+                <CapsPill label="CSV file" onPress={() => void doCsv()} />
+              </View>
+              <Body size="secondary" tone="ink3">Text pastes back into Pantri as the same list.</Body>
             </View>
           ) : null}
         </View>

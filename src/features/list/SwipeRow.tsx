@@ -23,7 +23,7 @@ export function SwipeRow({ children, onNotHere, style }: { children: ReactNode; 
         overshootRight={false}
         rightThreshold={w * 0.4}
         renderRightActions={() => (
-          <View style={{ width: PANEL, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.hair2 }}>
+          <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: PANEL, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.hair2 }}>
             <Label tone="ink2">Not here</Label>
           </View>
         )}

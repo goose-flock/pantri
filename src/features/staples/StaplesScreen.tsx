@@ -12,16 +12,18 @@ import { resolveCurrentList } from '../../data/current'
 import type { List, Template } from '../../data/types'
 import { saveListAsTemplate } from '../../service/kitchen'
 import { formatQty } from '../../domain/units'
-import { Header, Hairline, ErrorLine, goBack } from '../settings/parts'
+import { Field, Header, Hairline, ErrorLine, TextAction, goBack } from '../settings/parts'
 import { useLoad } from '../settings/useLoad'
 import { StaplesSheet } from './StaplesSheet'
-import { usualSet, type StapleSet } from './model'
+import { loadStapleSets, usualSet, type StapleSet } from './model'
 
 interface Loaded {
   list: List
   usual: StapleSet | null
   saved: Array<Template & { count: number }>
   openCount: number
+  /** some set has a line that is not on the list yet: only then is there anything to add */
+  addable: boolean
 }
 
 export function StaplesScreen() {
@@ -34,24 +36,15 @@ export function StaplesScreen() {
       (await repos.templates.all()).map(async (t) => ({ ...t, count: (await repos.templates.get(t.id))?.items.length ?? 0 })),
     )
     const openCount = (await repos.items.forList(list.id, { includeChecked: false })).length
-    return { list, usual, saved, openCount }
+    const addable = (await loadStapleSets(repos, list.id)).some((x) => x.lines.some((l) => !l.onList))
+    return { list, usual, saved, openCount, addable }
   }, [repos])
   const [showUsual, setShowUsual] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [naming, setNaming] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  async function saveList() {
-    if (!data) return
-    setError(null)
-    try {
-      const t = await saveListAsTemplate(repos, data.list.id, data.list.name, { includeChecked: false })
-      setMessage(`Saved "${t.name}" as staples.`)
-      reload()
-    } catch {
-      setError("Couldn't save that. Try again.")
-    }
-  }
 
   async function saveUsual() {
     if (!data?.usual) return
@@ -68,37 +61,56 @@ export function StaplesScreen() {
     }
   }
 
-  async function newSet() {
+  async function newSet(fromList: boolean) {
+    if (!data) return
+    setError(null)
     try {
       const names = new Set((await repos.templates.all()).map((t) => t.name))
-      let name = 'Staples'
-      for (let i = 2; names.has(name); i++) name = `Staples ${i}`
-      const t = await repos.templates.create({ name })
+      let name = naming.trim()
+      if (!name) {
+        name = 'Staples'
+        for (let i = 2; names.has(name); i++) name = `Staples ${i}`
+      }
+      const t = fromList
+        ? await saveListAsTemplate(repos, data.list.id, name, { includeChecked: false })
+        : await repos.templates.create({ name })
+      setCreating(false)
+      setNaming('')
+      reload()
       router.push({ pathname: '/staples/[id]', params: { id: t.id } })
     } catch {
-      setError("Couldn't make a new set. Try again.")
+      setError("Couldn't make the staples. Try again.")
     }
   }
 
   const empty = data && !data.usual && data.saved.length === 0
 
   return (
-    <Screen mode="theme" scroll footer={<Slab label="Staples" figure={{ value: 'New staples' }} variant="ghost" onPress={() => void newSet()} />}>
+    <Screen mode="theme" scroll footer={creating ? undefined : <Slab label="Staples" figure={{ value: 'New staples' }} onPress={() => setCreating(true)} />}>
       <Header title="Staples" action={{ label: 'Close', onPress: goBack }} />
 
       {data ? (
         <View style={{ marginTop: 8, gap: 12 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {data.usual || data.saved.length ? <CapsPill label={`Add to ${data.list.name}`} inverted onPress={() => setSheet(true)} /> : null}
-            {data.openCount > 0 ? <CapsPill label="Save this list as staples" onPress={() => void saveList()} /> : null}
+            {data.addable ? <CapsPill label={`Add to ${data.list.name}`} inverted onPress={() => setSheet(true)} /> : null}
           </View>
+          {creating ? (
+            <View style={{ gap: 12 }}>
+              <Field value={naming} onChangeText={setNaming} placeholder="Name, like Weekly" accessibilityLabel="Name of the staples" autoFocus returnKeyType="done" onSubmitEditing={() => void newSet(false)} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                <CapsPill label="Start empty" inverted onPress={() => void newSet(false)} />
+                {data.openCount > 0 ? <CapsPill label={`From ${data.list.name}`} onPress={() => void newSet(true)} /> : null}
+                <TextAction label="Cancel" onPress={() => { setCreating(false); setNaming('') }} />
+              </View>
+            </View>
+          ) : null}
           {message ? <Body size="secondary" tone="ink2" accessibilityLiveRegion="polite">{message}</Body> : null}
         </View>
       ) : null}
 
       {empty ? (
         <Body tone="ink2" style={{ marginTop: 24 }}>
-          Staples are the things you buy every week. After two shops Pantri suggests them; you can also save a list as staples.
+          Staples are the things you buy every week. After two shops Pantri suggests them; you can also start a set from your list.
         </Body>
       ) : null}
 

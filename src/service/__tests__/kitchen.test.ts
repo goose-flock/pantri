@@ -85,7 +85,7 @@ describe('stock and the list', () => {
     await repos.items.setChecked(extra.id, true)
     await repos.items.setUnavailable(nope.id, true)
     const res = await finishTrip(repos, l.id)
-    expect(res).toEqual({ stocked: 2, cleared: 2, removedUnavailable: 0 })
+    expect(res).toMatchObject({ stocked: 2, cleared: 2, removedUnavailable: 0 })
     expect(await repos.stock.byName('milk')).toMatchObject({ status: 'have', qty: 2, unit: 'l' })
     expect(await repos.stock.byName('eggs')).toMatchObject({ status: 'have', qty: 6 })
     expect(await repos.stock.byName('saffron')).toBeNull()

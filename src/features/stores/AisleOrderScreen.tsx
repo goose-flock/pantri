@@ -113,7 +113,9 @@ function OrderEditor({ id, initial }: { id: string; initial: Loaded }) {
         <Note>Pantri also learns this order from your walks here, and asks before it changes it.</Note>
       </View>
 
-      <View style={{ marginTop: 24 }}>
+      <Note tone="ink2" style={{ marginTop: 16 }}>Drag the handle to move an aisle. Hold an aisle to give it your store&apos;s name, like Aisle 4: tins.</Note>
+
+      <View style={{ marginTop: 16 }}>
         <Hairline />
         <View style={{ height: ROW_H * movable.length }}>
           {movable.map((aisle, i) => (
@@ -140,8 +142,6 @@ function OrderEditor({ id, initial }: { id: string; initial: Loaded }) {
         </View>
         <Hairline />
       </View>
-
-      <Note tone="ink3" style={{ marginTop: 12 }}>Hold an aisle to give it your store&apos;s name, like Aisle 4: tins.</Note>
 
       <View style={{ marginTop: 24, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <CapsPill label="Reset to usual order" onPress={() => void reset()} />

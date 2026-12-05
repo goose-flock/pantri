@@ -4,15 +4,15 @@
 /**
  * Finishing a shop and undoing it.
  *
- * finishShop writes the trip log row from the ticked items BEFORE clearing them, then clears through `finishTrip` (stock
- * is not touched), then ends the walk session. undoFinish puts the shop back: the cleared items come back with their old ticks,
- * the removed Not here items too, the trip row goes, and the walk session is restored when there was one.
+ * finishShop writes the trip log row from the ticked items BEFORE clearing them, then clears through `finishTrip` (what was
+ * bought goes into the pantry as Have), then ends the walk session. undoFinish puts the shop back: the cleared items come back with
+ * their old ticks, the pantry rows as they were, the removed Not here items too, the trip row goes, and the walk session is restored when there was one.
  */
 import type { Repos } from '../data/repo'
 import { LOCAL } from '../data/keys'
 import type { TripTick } from '../data/types'
 import { canonicalKey } from '../domain/text'
-import { finishTrip } from './kitchen'
+import { finishTrip, type StockBefore } from './kitchen'
 import type { WalkState } from '../features/walk/session'
 
 export interface FinishShopOptions {
@@ -28,6 +28,8 @@ export interface FinishShopResult {
   tripId: string
   cleared: number
   removedUnavailable: number
+  /** pantry rows the shop added to or changed */
+  stocked: number
 }
 
 /** What undoFinish needs beyond the trip row (the trip table has no column for it): local kv `ui.finish.<tripId>`. */
@@ -35,6 +37,8 @@ interface UndoRecord {
   listId: string
   removed: string[]
   walk: WalkState | null
+  /** the pantry rows the shop created or changed, as they were before */
+  stockBefore?: StockBefore[]
 }
 const undoKey = (tripId: string) => `ui.finish.${tripId}`
 
@@ -70,12 +74,12 @@ export async function finishShop(repos: Repos, listId: string, o: FinishShopOpti
       ticks,
     })
 
-    const r = await finishTrip(repos, listId, { unavailable: o.unavailable, stock: false })
+    const r = await finishTrip(repos, listId, { unavailable: o.unavailable })
 
-    const record: UndoRecord = { listId, removed: o.unavailable === 'remove' ? notHere.map((i) => i.id) : [], walk: o.walk }
+    const record: UndoRecord = { listId, removed: o.unavailable === 'remove' ? notHere.map((i) => i.id) : [], walk: o.walk, stockBefore: r.stockBefore }
     await repos.local.set(undoKey(trip.id), record)
     await repos.local.remove(LOCAL.walk(listId))
-    return { tripId: trip.id, cleared: r.cleared, removedUnavailable: r.removedUnavailable }
+    return { tripId: trip.id, cleared: r.cleared, removedUnavailable: r.removedUnavailable, stocked: r.stocked }
   })
 }
 
@@ -93,6 +97,11 @@ export async function undoFinish(repos: Repos, tripId: string): Promise<void> {
       if (it && !it.checked) await repos.items.setChecked(t.itemId, true)
     }
     for (const id of record?.removed ?? []) await repos.items.restore(id)
+    // the pantry goes back too: rows the shop made are removed, rows it changed get their old values
+    for (const b of record?.stockBefore ?? []) {
+      if (b.prev) await repos.stock.update(b.id, b.prev)
+      else await repos.stock.remove(b.id)
+    }
     if (record?.walk) await repos.local.set(LOCAL.walk(trip.listId), record.walk)
     await repos.trips.remove(tripId)
     await repos.local.remove(undoKey(tripId))

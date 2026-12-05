@@ -173,7 +173,7 @@ function WalkBody({ ctl }: { ctl: ListController }) {
     kids.push(
       <View key={`later-${l.aisle}`} style={{ ...(topLine ? { borderTopWidth: 1, borderTopColor: palette.hair2 } : null), marginTop: 8, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Label tone="ink3">{`${pad(l.position)} of ${pad(wv.total)} · ${l.open}`}</Label>
+          <Label tone="ink3">{`${pad(l.position)} of ${pad(wv.total)} · ${l.open} to get`}</Label>
           <Body tone="ink3" numberOfLines={1} style={{ marginTop: 4 }}>{displayName(l.names.join(', ').toLowerCase())}</Body>
         </View>
         <LabelButton label="Jump" tone="ink" accessibilityLabel={`Jump to ${l.label}`} onPress={() => ctl.jump(l.aisle)} />
@@ -210,7 +210,10 @@ function WalkBody({ ctl }: { ctl: ListController }) {
           <Figure value={String(minutes)} unit="Min" size="list" />
           {showStore ? <Label tone="ink2" numberOfLines={1} style={{ flexShrink: 1, marginLeft: 6 }}>{ctl.storeName}</Label> : null}
         </Pressable>
-        <CapsPill label="+ Add" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <LabelButton label="List" tone="ink2" accessibilityLabel="Show the whole list" onPress={ctl.leave} />
+          <CapsPill label="+ Add" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} />
+        </View>
       </View>
       <Hair strong style={{ marginHorizontal: -20 }} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} stickyHeaderIndices={sticky == null ? undefined : [sticky]} keyboardShouldPersistTaps="handled">
