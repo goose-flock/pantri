@@ -14,7 +14,6 @@
       "predictiveBackGestureEnabled": false,
       "backgroundColor": "#000000",
       "blockedPermissions": [
-        "android.permission.POST_NOTIFICATIONS",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -73,6 +72,7 @@
           "notificationIcon": "./assets/icons/cutout/monochrome.png"
         }
       ],
+      "expo-notifications",
       "./plugins/withShareTarget",
       "./plugins/withLauncherShortcut",
       [

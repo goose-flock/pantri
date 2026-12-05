@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * The native-import guard: every app is web-capable by construction, so a native-only package is
- * imported in exactly one seam module, and nothing imports expo-notifications (Pantri asks for no permission).
+ * imported in exactly one seam module, and expo-notifications is only the local-reminder seam (no push, no token).
  */
 const SRC = join(__dirname, '..')
 
@@ -18,8 +18,8 @@ const SEAMS: Record<string, string[]> = {
   'expo-file-system': ['lib/shareOut.ts'],
   'expo-sharing': ['lib/shareOut.ts'],
   'pantri-share-in': ['features/incoming/useIncomingText.ts'],
+  'expo-notifications': ['lib/reminders.ts'], // local reminders only, no push
 }
-const NEVER = ['expo-notifications']
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -52,16 +52,6 @@ describe('native-import guard', () => {
         for (const [pkg, allowed] of Object.entries(SEAMS)) {
           if ((s === pkg || s.startsWith(`${pkg}/`) || s.includes(`/${pkg}`)) && !allowed.includes(f)) offenders.push(`${f} imports ${s}`)
         }
-      }
-    }
-    expect(offenders).toEqual([])
-  })
-
-  it('imports expo-notifications nowhere', () => {
-    const offenders: string[] = []
-    for (const f of files) {
-      for (const s of specifiers(readFileSync(join(SRC, f), 'utf8'))) {
-        if (NEVER.some((n) => s === n || s.startsWith(`${n}/`))) offenders.push(`${f} imports ${s}`)
       }
     }
     expect(offenders).toEqual([])
