@@ -76,14 +76,16 @@ export function PantryScreen() {
 
   const addToList = async (s: Stock) => {
     if (!data) return
-    const item = await stockToList(repos, data.listId, s.id)
-    if (!item) return
+    const r = await stockToList(repos, data.listId, s.id)
+    if (!r) return
     notifyListChanged(data.listId)
-    show(`${displayName(s.name)} added to ${data.listName}`, async () => {
-      await repos.items.remove(item.id)
-      notifyListChanged(data.listId)
-      await load()
-    })
+    // a line that was already on the list only grew: Undo would delete the person's own line, so there is none
+    if (r.added)
+      show(`${displayName(s.name)} added to ${data.listName}`, async () => {
+        await repos.items.remove(r.item.id)
+        notifyListChanged(data.listId)
+        await load()
+      })
     await load()
   }
 

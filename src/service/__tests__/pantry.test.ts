@@ -25,15 +25,18 @@ describe('running low to the list', () => {
     let v = await loadPantry(repos, list.id, TODAY)
     expect(v.low.map((r) => [r.stock.name, r.onList])).toEqual([['Eggs', false], ['Olive oil', false]])
 
-    const item = await stockToList(repos, list.id, v.low[0].stock.id)
+    const { item, added } = (await stockToList(repos, list.id, v.low[0].stock.id))!
+    expect(added).toBe(true)
     expect(item).toMatchObject({ name: 'Eggs', qty: 6, aisle: 'dairy_eggs', sourceApp: 'stock' })
     expect((await repos.items.forList(list.id)).map((i) => i.name)).toEqual(['Eggs'])
     v = await loadPantry(repos, list.id, TODAY)
     expect(v.low.map((r) => [r.stock.name, r.onList])).toEqual([['Eggs', true], ['Olive oil', false]])
 
     // a second tap does not double the line
-    await stockToList(repos, list.id, v.low[0].stock.id)
-    expect(await repos.items.forList(list.id)).toHaveLength(1)
+    expect((await stockToList(repos, list.id, v.low[0].stock.id))!.added).toBe(false)
+    const lines = await repos.items.forList(list.id)
+    expect(lines).toHaveLength(1)
+    expect(lines[0].qty).toBe(6)
   })
 })
 

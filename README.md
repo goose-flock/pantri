@@ -47,8 +47,9 @@ More in `docs/`: [data layer](docs/README-data.md), [data model](docs/data-model
 ## Privacy
 
 Your lists, stores and settings stay on the phone, in a local database. The app has no account, no analytics and asks
-for no Android permissions beyond network access and vibration (for haptic feedback). The optional use-soon reminder asks
-for permission to show notifications, only when you turn it on; reminders are scheduled on the phone and nothing is sent.
+for no Android permissions beyond network access and vibration (for haptic feedback), except one: the use-soon reminder
+(on by default, and you can turn it off) asks once to show notifications, when you save the first pantry item with a
+best-before date. Reminders are scheduled on the phone and nothing is sent.
 
 The one thing that leaves the phone is a list you choose to share. Sharing sends the list's name and due time, and each item as stored (name, amount, aisle, note, price, the recipe it
 came from, its tick, and the name you set in Settings), and a random id this phone made for itself to

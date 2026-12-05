@@ -34,12 +34,15 @@ export async function loadPantry(repos: Repos, listId: string, today: string): P
   return buildPantry(await repos.stock.all(), new Set(open.map((i) => stockKey(i.name))), today, await loadPlaces(repos))
 }
 
-/** "+ List": a running-low row goes onto the list in one step (an open line with the same name is kept, not doubled). */
-export async function stockToList(repos: Repos, listId: string, stockId: string): Promise<Item | null> {
+/**
+ * "+ List": a running-low row goes onto the list in one step (an open line with the same name is kept, and its amount not doubled).
+ * `added` is false when the amount went onto a line that was already there: that line is not Pantri's to take back.
+ */
+export async function stockToList(repos: Repos, listId: string, stockId: string): Promise<{ item: Item; added: boolean } | null> {
   const s = await repos.stock.get(stockId)
   if (!s) return null
-  const r = await repos.items.add(listId, { name: s.name, qty: s.qty, unit: s.unit, aisle: s.aisle, sourceApp: 'stock', sourceRef: s.id })
-  return r.item
+  const r = await repos.items.add(listId, { name: s.name, qty: s.qty, unit: s.unit, aisle: s.aisle, sourceApp: 'stock', sourceRef: s.id }, { combine: 'max' })
+  return { item: r.item, added: !r.merged }
 }
 
 /** The amount as the form shows it: "500 g", "6", "". */
