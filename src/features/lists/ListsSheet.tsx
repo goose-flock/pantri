@@ -12,7 +12,7 @@ import { LOCAL } from '../../data/keys'
 import type { List } from '../../data/types'
 import { leaveShare, notifyListChanged } from '../../share'
 import { dueLabel } from '../list/format'
-import { CapsPill } from '../list/ui'
+import { CapsPill, LabelButton } from '../list/ui'
 import { StorePickerSheet } from '../stores/StorePickerSheet'
 import { dragTarget, dueChoices, moveId, nextListName } from './names'
 
@@ -137,6 +137,7 @@ export function ListsSheet() {
   return (
     <Sheet visible onClose={close}>
       <Label tone="ink3" style={{ marginBottom: 6 }}>Your lists</Label>
+      <Body size="secondary" tone="ink3" style={{ marginBottom: 8 }}>Tap a list to open it. Edit to rename it.</Body>
       {rows.map((r, idx) => {
         const current = r.list.id === currentId
         const sub = [`${r.open} to get`, r.storeName, r.list.dueAt != null ? dueLabel(r.list.dueAt) : null, r.list.shareId ? 'Shared' : null].filter(Boolean).join(' · ')
@@ -148,13 +149,14 @@ export function ListsSheet() {
                 minHeight: ROW_H,
                 flexDirection: 'row',
                 alignItems: 'center',
-                borderTopWidth: current ? 0 : 1,
+                borderTopWidth: 1,
                 borderTopColor: palette.hair2,
-                borderWidth: current ? 1 : 0,
-                borderColor: palette.ink,
-                paddingLeft: current ? 12 : 0,
               }}
             >
+              <View
+                accessible={false}
+                style={{ width: 8, height: 8, borderRadius: 4, marginRight: 12, backgroundColor: current ? palette.ink : 'transparent' }}
+              />
               {menu === r.list.id && mode === 'rename' ? (
                 <TextInput
                   autoFocus
@@ -165,7 +167,7 @@ export function ListsSheet() {
                   onBlur={() => void rename(r.list.id)}
                   returnKeyType="done"
                   selectTextOnFocus
-                  style={{ flex: 1, fontFamily: fontFamily.wordMedium, fontSize: 17, color: palette.ink, minHeight: 44 }}
+                  style={{ flex: 1, fontFamily: fontFamily.wordMedium, fontSize: 17, color: palette.ink, minHeight: 44, borderBottomWidth: 1, borderBottomColor: palette.hair }}
                 />
               ) : (
                 <Pressable
@@ -182,6 +184,9 @@ export function ListsSheet() {
                   <Body strong numberOfLines={1}>{r.list.name}</Body>
                   <Label tone="ink3" numberOfLines={1} style={{ marginTop: 4 }}>{sub}</Label>
                 </Pressable>
+              )}
+              {menu === r.list.id && mode === 'rename' ? null : (
+                <LabelButton label={menu === r.list.id ? 'Done' : 'Edit'} tone="ink3" accessibilityLabel={`Edit ${r.list.name}: rename, store, due date, delete`} onPress={() => startMenu(r.list.id)} />
               )}
               <DragHandle
                 name={r.list.name}

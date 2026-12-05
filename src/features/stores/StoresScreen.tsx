@@ -7,12 +7,17 @@ import { Pressable, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { Body, Label, Screen, Slab } from '@goose/ui-native'
 import { useRepos } from '../../app/_db'
-import { Field, Header, Hairline, ErrorLine, TextAction, goBack } from '../settings/parts'
+import { Field, Header, Hairline, ErrorLine, Note, TextAction, goBack } from '../settings/parts'
 import { useLoad } from '../settings/useLoad'
 
 export function StoresScreen() {
   const repos = useRepos()
-  const { data: stores, failed, reload } = useLoad(() => repos.stores.all(), [repos])
+  const { data: loaded, failed, reload } = useLoad(async () => {
+    const stores = await repos.stores.all()
+    const lists = await repos.lists.all()
+    return stores.map((s) => ({ ...s, lists: lists.filter((l) => l.storeId === s.id).length }))
+  }, [repos])
+  const stores = loaded
   // coming back from a store's page: the list has to show the one just added
   useFocusEffect(useCallback(() => reload(), [])) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState(false)
@@ -46,6 +51,7 @@ export function StoresScreen() {
       }
     >
       <Header title="Stores" action={{ label: 'Close', onPress: goBack }} />
+      {adding || stores?.length ? <Note tone="ink2">{adding ? 'After you add it, its aisle order opens so you can set it up.' : 'Each store has its own aisle order. A new store opens its order for you to set.'}</Note> : null}
 
       {adding ? (
         <View style={{ marginTop: 8, gap: 8 }}>
@@ -71,7 +77,7 @@ export function StoresScreen() {
               style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
             >
               <Body strong style={{ flexShrink: 1 }}>{s.name}</Body>
-              <Label tone="ink3">Aisle order</Label>
+              <Label tone="ink3">{s.lists === 0 ? 'Aisle order' : `${s.lists} ${s.lists === 1 ? 'list' : 'lists'}`}</Label>
             </Pressable>
           </View>
         ))}

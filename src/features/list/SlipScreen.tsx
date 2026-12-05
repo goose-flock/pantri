@@ -29,6 +29,8 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
   const [more, setMore] = useState(false)
   const [stores, setStores] = useState(false)
   const [staples, setStaples] = useState(false)
+  // a sheet opening over a pressed pill swallows the release: a new key clears the grey box
+  const [pillKey, setPillKey] = useState(0)
   const empty = ctl.total === 0
   const showSlab = ctl.ticked > 0
   const allTicked = ctl.open === 0 && ctl.ticked > 0
@@ -59,6 +61,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
         >
           <Mark size={16} />
           <Label tone="ink" numberOfLines={1} style={{ flexShrink: 1 }}>{list.name}</Label>
+          <ChevronDown size={14} color={palette.ink3} />
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           {showSlab ? <LabelButton label="Add" tone="ink" accessibilityLabel="Add to the list" onPress={() => router.push(`/write/${list.id}`)} /> : null}
@@ -71,6 +74,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
           <CapsPill
             label={list.storeId ? (ctl.storeName ?? 'Store') : 'Pick a store'}
             accessibilityLabel={list.storeId ? `Store, ${ctl.storeName ?? ''}. Change` : 'Pick a store'}
+            key={pillKey}
             onPress={() => setStores(true)}
             trailing={<ChevronDown size={16} color={palette.ink} />}
             style={{ marginBottom: 4 }}
@@ -125,6 +129,11 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
           <EmptyBlock ctl={ctl} onStaples={() => setStaples(true)} />
         ) : (
           <>
+            {!ctl.hints.slip ? (
+              <Body size="secondary" tone="ink3" style={{ paddingBottom: 12 }}>
+                Tap to tick. Hold an item to edit or move it. Tap the list name for your lists.
+              </Body>
+            ) : null}
             {rows.map((r, i) =>
               r.kind === 'header' ? (
                 <View
@@ -143,11 +152,6 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
                 </View>
               ),
             )}
-            {!ctl.hints.slip ? (
-              <Body size="secondary" tone="ink3" style={{ marginTop: 16 }}>
-                Tap to tick. Swipe left for Not here. Hold to fix the aisle.
-              </Body>
-            ) : null}
           </>
         )}
       </ScrollView>
@@ -157,6 +161,7 @@ export function SlipScreen({ ctl }: { ctl: ListController }) {
         visible={stores}
         onClose={() => {
           setStores(false)
+          setPillKey((k) => k + 1)
           void ctl.refresh()
         }}
       />
